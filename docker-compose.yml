@@ -1,0 +1,21 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: caredose-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--save', '60', '1']
+    ports:
+      # Bind only to loopback so Redis is not exposed on public network interfaces
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - caredose_redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  caredose_redis_data:
+    driver: local

@@ -1,0 +1,29 @@
+{
+  "name": "@caredose/llm-gateway",
+  "version": "0.1.0",
+  "description": "CareDose LLM Gateway scaffold — Phase 1 stub",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node src/main.ts",
+    "start": "node dist/main",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/*.ts\" --fix",
+    "test": "jest --passWithNoTests"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "zod": "^3.24.2",
+    "@caredose/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@caredose/config": "workspace:*",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.3",
+    "ts-node": "^10.9.2",
+    "jest": "^29.7.0",
+    "@types/jest": "^29.5.14",
+    "ts-jest": "^29.2.5"
+  }
+}

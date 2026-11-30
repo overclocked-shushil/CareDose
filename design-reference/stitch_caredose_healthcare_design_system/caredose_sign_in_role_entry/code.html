@@ -1,0 +1,305 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareDose — Sign In</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#00433D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F5C54',
+        'light-on-primary-container': '#8FD2C7',
+        'light-secondary': '#48645E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CAE9E1',
+        'light-on-secondary-container': '#4E6A64',
+        'light-tertiary': '#6B2300',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#8B3812',
+        'light-on-tertiary-container': '#FFB396',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9FAF6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#F9FAF6',
+        'light-surface-dim': '#D9DAD7',
+        'light-surface-bright': '#F9FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F4F0',
+        'light-surface-container': '#EDEEEA',
+        'light-surface-container-high': '#E8E8E5',
+        'light-surface-container-highest': '#E2E3DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DBE5E2',
+        'light-on-surface-variant': '#3F4947',
+        'light-outline': '#6F7977',
+        'light-outline-variant': '#BEC9C6',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F0F1ED',
+        'light-inverse-primary': '#90D3C8',
+        'light-success': '#006D3E',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#97F7B7',
+        'light-on-success-container': '#00210F',
+        'light-warning': '#8D4F00',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFDCC0',
+        'light-on-warning-container': '#2D1600',
+        'dark-primary': '#90D3C8',
+        'dark-on-primary': '#003732',
+        'dark-primary-container': '#0F5C54',
+        'dark-on-primary-container': '#8FD2C7',
+        'dark-secondary': '#AFCDC5',
+        'dark-on-secondary': '#1A3530',
+        'dark-secondary-container': '#304C46',
+        'dark-on-secondary-container': '#9DBBB4',
+        'dark-tertiary': '#FFB599',
+        'dark-on-tertiary': '#5A1C00',
+        'dark-tertiary-container': '#8B3812',
+        'dark-on-tertiary-container': '#FFB396',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E2E3DF',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A37',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1E201E',
+        'dark-surface-container-high': '#282B28',
+        'dark-surface-container-highest': '#333533',
+        'dark-on-surface': '#E2E3DF',
+        'dark-surface-variant': '#3F4947',
+        'dark-on-surface-variant': '#BEC9C6',
+        'dark-outline': '#899390',
+        'dark-outline-variant': '#3F4947',
+        'dark-inverse-surface': '#E2E3DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#226960',
+        'dark-success': '#7BDA9D',
+        'dark-on-success': '#00391D',
+        'dark-success-container': '#00522D',
+        'dark-on-success-container': '#97F7B7',
+        'dark-warning': '#FFB875',
+        'dark-on-warning': '#4B2800',
+        'dark-warning-container': '#6B3B00',
+        'dark-on-warning-container': '#FFDCC0',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Sans"', 'sans-serif'],
+        'headline': ['"Instrument Sans"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Alata"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0.15px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@500;600;700&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <main class="min-h-[1024px] flex flex-col items-center justify-center p-gutter-xl bg-light-surface text-light-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <div class="w-full max-w-md flex flex-col gap-gutter-xl">
+
+      <!-- Brand Mark -->
+      <div class="flex items-center justify-center gap-gutter-md">
+        <div class="w-11 h-11 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0" aria-hidden="true">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;">medication</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">CareDose</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Medication &amp; Care Portal</span>
+        </div>
+      </div>
+
+      <!-- Auth Card -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-xl flex flex-col gap-gutter-xl">
+
+        <div class="flex flex-col gap-gutter-xs text-center">
+          <!-- COMPONENT: typography-display -->
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">
+            Sign in to CareDose
+          </h1>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+            Choose your portal to view schedules, log doses, or manage care facilities.
+          </p>
+        </div>
+
+        <!-- Portal Switcher Tabs -->
+        <div role="tablist" aria-label="Sign-in portal" class="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-lg bg-light-surface-container border border-light-outline-variant">
+          <button role="tab" id="tab-family" aria-selected="true" aria-controls="panel-family" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-primary text-light-on-primary font-label text-label-md transition-colors duration-state-change ease-state-change">Patient &amp; family</button>
+          <button role="tab" id="tab-staff" aria-selected="false" aria-controls="panel-staff" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-md transition-colors duration-state-change ease-state-change">Staff &amp; admin</button>
+        </div>
+
+        <!-- Panel 1: Patient & Family Consent Login -->
+        <form id="panel-family" role="tabpanel" aria-labelledby="tab-family" class="flex flex-col gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="family-email" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Email or mobile number</label>
+            <input id="family-email" type="email" value="helen.vance@example.org" required class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="consent-code" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Verified consent code</label>
+            <input id="consent-code" type="text" value="CON-2026-0419" required class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant font-mono text-mono-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+              Issued by your resident&#39;s care facility after proxy approval.
+            </span>
+          </div>
+
+          <button type="submit" class="inline-flex items-center justify-center min-h-[48px] w-full px-gutter-xl py-gutter-sm rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Open resident medicines</span>
+          </button>
+        </form>
+
+        <!-- Panel 2: Staff & Admin SSO / Password Login -->
+        <form id="panel-staff" role="tabpanel" aria-labelledby="tab-staff" hidden class="flex flex-col gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="staff-email" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Facility work email</label>
+            <input id="staff-email" type="email" value="maya.lin@oakridgecare.org" required class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <label for="staff-password" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Password</label>
+              <a href="#reset" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Forgot password?</a>
+            </div>
+            <div class="relative flex items-center">
+              <input id="staff-password" type="password" value="••••••••••••" required class="w-full min-h-[44px] pl-gutter-md pr-12 py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+              <button type="button" id="toggle-pw" aria-label="Show password" class="absolute right-2 w-9 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="inline-flex items-center justify-center min-h-[48px] w-full px-gutter-xl py-gutter-sm rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign in to workspace</span>
+          </button>
+        </form>
+
+        <!-- Informational Footer Note -->
+        <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md text-light-primary shrink-0" aria-hidden="true">verified_user</span>
+          <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+            Patient &amp; family views are informational only — not medical advice.
+          </p>
+        </div>
+
+      </section>
+
+    </div>
+
+  </main>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('[role="tab"]');
+      var panels = document.querySelectorAll('[role="tabpanel"]');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          tabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.classList.remove('bg-light-primary', 'text-light-on-primary');
+            t.classList.add('text-light-on-surface-variant');
+          });
+          panels.forEach(function (p) {
+            p.setAttribute('hidden', '');
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.classList.add('bg-light-primary', 'text-light-on-primary');
+          tab.classList.remove('text-light-on-surface-variant');
+          var target = document.getElementById(tab.getAttribute('aria-controls'));
+          if (target) target.removeAttribute('hidden');
+        });
+      });
+
+      var pwBtn = document.getElementById('toggle-pw');
+      var pwInput = document.getElementById('staff-password');
+      pwBtn.addEventListener('click', function () {
+        var isPw = pwInput.getAttribute('type') === 'password';
+        pwInput.setAttribute('type', isPw ? 'text' : 'password');
+        pwBtn.setAttribute('aria-label', isPw ? 'Hide password' : 'Show password');
+      });
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,171 @@
+/* ============================================================================
+ * CareDose Design System Tokens — Warm Clinical Clarity
+ * Canonical source: design-reference/stitch_caredose_healthcare_design_system/caredose_design_system.md
+ * ============================================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* Light Palette */
+  --cd-primary: #00433d;
+  --cd-on-primary: #ffffff;
+  --cd-primary-container: #0f5c54;
+  --cd-on-primary-container: #8fd2c7;
+
+  --cd-secondary: #48645e;
+  --cd-on-secondary: #ffffff;
+  --cd-secondary-container: #cae9e1;
+  --cd-on-secondary-container: #4e6a64;
+
+  --cd-tertiary: #6b2300;
+  --cd-on-tertiary: #ffffff;
+  --cd-tertiary-container: #8b3812;
+  --cd-on-tertiary-container: #ffb396;
+
+  --cd-error: #ba1a1a;
+  --cd-on-error: #ffffff;
+  --cd-error-container: #ffdad6;
+  --cd-on-error-container: #93000a;
+
+  --cd-background: #f9faf6;
+  --cd-on-background: #1a1c1a;
+
+  --cd-surface: #f9faf6;
+  --cd-surface-dim: #d9dad7;
+  --cd-surface-bright: #f9faf6;
+  --cd-surface-container-lowest: #ffffff;
+  --cd-surface-container-low: #f3f4f0;
+  --cd-surface-container: #edeeea;
+  --cd-surface-container-high: #e8e8e5;
+  --cd-surface-container-highest: #e2e3df;
+  --cd-on-surface: #1a1c1a;
+  --cd-surface-variant: #dbe5e2;
+  --cd-on-surface-variant: #3f4947;
+
+  --cd-outline: #6f7977;
+  --cd-outline-variant: #bec9c6;
+
+  --cd-inverse-surface: #2f312f;
+  --cd-inverse-on-surface: #f0f1ed;
+  --cd-inverse-primary: #90d3c8;
+
+  --cd-success: #006d3e;
+  --cd-on-success: #ffffff;
+  --cd-success-container: #97f7b7;
+  --cd-on-success-container: #00210f;
+
+  --cd-warning: #8d4f00;
+  --cd-on-warning: #ffffff;
+  --cd-warning-container: #ffdcc0;
+  --cd-on-warning-container: #2d1600;
+
+  /* Motion */
+  --cd-duration-state: 120ms;
+  --cd-duration-enter: 240ms;
+  --cd-duration-exit: 160ms;
+  --cd-ease-state: ease-out;
+  --cd-ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --cd-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Dark Palette */
+  --cd-primary: #90d3c8;
+  --cd-on-primary: #003732;
+  --cd-primary-container: #0f5c54;
+  --cd-on-primary-container: #8fd2c7;
+
+  --cd-secondary: #afcdc5;
+  --cd-on-secondary: #1a3530;
+  --cd-secondary-container: #304c46;
+  --cd-on-secondary-container: #9dbbb4;
+
+  --cd-tertiary: #ffb599;
+  --cd-on-tertiary: #5a1c00;
+  --cd-tertiary-container: #8b3812;
+  --cd-on-tertiary-container: #ffb396;
+
+  --cd-error: #ffb4ab;
+  --cd-on-error: #690005;
+  --cd-error-container: #93000a;
+  --cd-on-error-container: #ffdad6;
+
+  --cd-background: #111412;
+  --cd-on-background: #e2e3df;
+
+  --cd-surface: #111412;
+  --cd-surface-dim: #111412;
+  --cd-surface-bright: #373a37;
+  --cd-surface-container-lowest: #0c0f0d;
+  --cd-surface-container-low: #1a1c1a;
+  --cd-surface-container: #1e201e;
+  --cd-surface-container-high: #282b28;
+  --cd-surface-container-highest: #333533;
+  --cd-on-surface: #e2e3df;
+  --cd-surface-variant: #3f4947;
+  --cd-on-surface-variant: #bec9c6;
+
+  --cd-outline: #899390;
+  --cd-outline-variant: #3f4947;
+
+  --cd-inverse-surface: #e2e3df;
+  --cd-inverse-on-surface: #2f312f;
+  --cd-inverse-primary: #226960;
+
+  --cd-success: #7bda9d;
+  --cd-on-success: #00391d;
+  --cd-success-container: #00522d;
+  --cd-on-success-container: #97f7b7;
+
+  --cd-warning: #ffb875;
+  --cd-on-warning: #4b2800;
+  --cd-warning-container: #6b3b00;
+  --cd-on-warning-container: #ffdcc0;
+}
+
+/* Base Surface & Accessibility Rules */
+body {
+  background-color: var(--cd-surface);
+  color: var(--cd-on-surface);
+  font-family:
+    var(--font-alata),
+    'Alata',
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--cd-primary);
+  outline-offset: 2px;
+}
+
+/* Large-print accessibility mode (matches Stitch patient bedside mode) */
+.large-print-active [data-scalable='title'] {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.large-print-active [data-scalable='body'] {
+  font-size: 20px;
+  line-height: 30px;
+}
+
+.large-print-active [data-scalable='meta'] {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

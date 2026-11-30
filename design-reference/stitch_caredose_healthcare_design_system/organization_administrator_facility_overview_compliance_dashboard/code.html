@@ -1,0 +1,471 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareDose — Facility Overview &amp; Compliance</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#00433D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F5C54',
+        'light-on-primary-container': '#8FD2C7',
+        'light-secondary': '#48645E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CAE9E1',
+        'light-on-secondary-container': '#4E6A64',
+        'light-tertiary': '#6B2300',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#8B3812',
+        'light-on-tertiary-container': '#FFB396',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9FAF6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#F9FAF6',
+        'light-surface-dim': '#D9DAD7',
+        'light-surface-bright': '#F9FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F4F0',
+        'light-surface-container': '#EDEEEA',
+        'light-surface-container-high': '#E8E8E5',
+        'light-surface-container-highest': '#E2E3DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DBE5E2',
+        'light-on-surface-variant': '#3F4947',
+        'light-outline': '#6F7977',
+        'light-outline-variant': '#BEC9C6',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F0F1ED',
+        'light-inverse-primary': '#90D3C8',
+        'light-success': '#006D3E',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#97F7B7',
+        'light-on-success-container': '#00210F',
+        'light-warning': '#8D4F00',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFDCC0',
+        'light-on-warning-container': '#2D1600',
+        'dark-primary': '#90D3C8',
+        'dark-on-primary': '#003732',
+        'dark-primary-container': '#0F5C54',
+        'dark-on-primary-container': '#8FD2C7',
+        'dark-secondary': '#AFCDC5',
+        'dark-on-secondary': '#1A3530',
+        'dark-secondary-container': '#304C46',
+        'dark-on-secondary-container': '#9DBBB4',
+        'dark-tertiary': '#FFB599',
+        'dark-on-tertiary': '#5A1C00',
+        'dark-tertiary-container': '#8B3812',
+        'dark-on-tertiary-container': '#FFB396',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E2E3DF',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A37',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1E201E',
+        'dark-surface-container-high': '#282B28',
+        'dark-surface-container-highest': '#333533',
+        'dark-on-surface': '#E2E3DF',
+        'dark-surface-variant': '#3F4947',
+        'dark-on-surface-variant': '#BEC9C6',
+        'dark-outline': '#899390',
+        'dark-outline-variant': '#3F4947',
+        'dark-inverse-surface': '#E2E3DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#226960',
+        'dark-success': '#7BDA9D',
+        'dark-on-success': '#00391D',
+        'dark-success-container': '#00522D',
+        'dark-on-success-container': '#97F7B7',
+        'dark-warning': '#FFB875',
+        'dark-on-warning': '#4B2800',
+        'dark-warning-container': '#6B3B00',
+        'dark-on-warning-container': '#FFDCC0',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Sans"', 'sans-serif'],
+        'headline': ['"Instrument Sans"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Alata"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0.15px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@500;600;700&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-[1024px] flex bg-light-surface text-light-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Left Sidebar -->
+    <aside class="w-64 shrink-0 min-h-[1024px] bg-light-surface-container-low border-r border-light-outline-variant flex flex-col justify-between p-gutter-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-section">
+        <!-- Brand Header -->
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">medication</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">CareDose</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Oakridge Care</span>
+          </div>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Organization navigation" class="flex flex-col gap-gutter-xs">
+          <a href="#overview" aria-current="page" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Facility overview</span>
+          </a>
+          <a href="#staff" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">badge</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Staff &amp; shifts</span>
+          </a>
+          <a href="#residents" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">verified_user</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Residents &amp; consent</span>
+          </a>
+          <a href="#audit" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">fact_check</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">MAR audit log</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Facility settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Admin Profile Block -->
+      <div class="pt-gutter-lg border-t border-light-outline-variant flex items-center gap-gutter-md">
+        <div class="w-10 h-10 rounded-full bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="font-label text-label-md" data-design-text-token="label-md">MV</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Marcus Vance</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Organization Admin</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Sticky Top Bar -->
+      <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-gutter-xl py-gutter-lg flex items-center justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <!-- COMPONENT: typography-display -->
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">
+            Facility overview
+          </h1>
+          <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">
+            Oakridge Care Residence • Thursday, Nov 26, 2026 • Day shift
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <!-- COMPONENT: badge-status -->
+          <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-success-container text-light-on-success-container">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">shield_with_heart</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">HIPAA audit active</span>
+          </span>
+
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-gutter-lg py-gutter-sm rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Export compliance report</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Dashboard Content -->
+      <main class="flex-1 p-gutter-xl flex flex-col gap-section max-w-[1360px]">
+
+        <!-- Row 1: 4 Glanceable KPI Metric Cards -->
+        <section aria-label="Facility key metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+          <!-- KPI 1 -->
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">On-time dose rate</span>
+              <span class="material-symbols-outlined text-title-lg text-light-success" aria-hidden="true">trending_up</span>
+            </div>
+            <p class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">96.4%</p>
+            <span class="font-body text-body-sm text-light-success tabular-nums" data-design-text-token="body-sm">+1.2% vs. 7-day average</span>
+          </article>
+
+          <!-- KPI 2 -->
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Active residents</span>
+              <span class="material-symbols-outlined text-title-lg text-light-primary" aria-hidden="true">group</span>
+            </div>
+            <p class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">48</p>
+            <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">44 with verified family consent</span>
+          </article>
+
+          <!-- KPI 3 -->
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Staff on shift</span>
+              <span class="material-symbols-outlined text-title-lg text-light-primary" aria-hidden="true">medical_services</span>
+            </div>
+            <p class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">14</p>
+            <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">3 RNs • 11 Caregivers</span>
+          </article>
+
+          <!-- KPI 4 -->
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Held or exceptions</span>
+              <span class="material-symbols-outlined text-title-lg text-light-warning" aria-hidden="true">notification_important</span>
+            </div>
+            <p class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">2</p>
+            <span class="font-body text-body-sm text-light-warning" data-design-text-token="body-sm">1 clinical hold • 1 pending review</span>
+          </article>
+        </section>
+
+        <!-- Row 2: Wing Compliance (Left) + Action Queue (Right) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+          <!-- Left Column: Wing & Shift Compliance -->
+          <section class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-lg">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Wing round compliance</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">Live medication pass progress across 3 wings</p>
+              </div>
+
+              <!-- COMPONENT: tabs-horizontal -->
+              <div role="tablist" aria-label="Filter wings" class="inline-flex shrink-0 gap-gutter-xs p-gutter-xs rounded-md bg-light-surface-container border border-light-outline-variant">
+                <button role="tab" aria-selected="true" data-wing-filter="all" class="px-gutter-md py-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm">All</button>
+                <button role="tab" aria-selected="false" data-wing-filter="attention" class="px-gutter-md py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-sm">Flagged</button>
+              </div>
+            </div>
+
+            <!-- Wing Rows -->
+            <div id="wing-list" class="flex flex-col gap-gutter-md">
+
+              <!-- Wing A -->
+              <div data-wing-status="ok" class="wing-row rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col">
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Wing A — Memory Care</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Lead: Devon Brooks, RN • 16 residents</span>
+                  </div>
+                  <!-- COMPONENT: badge-success -->
+                  <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-success-container text-light-on-success-container shrink-0">
+                    <span class="material-symbols-outlined text-label-md" aria-hidden="true">check_circle</span>
+                    <span class="font-label text-label-sm" data-design-text-token="label-sm">100% on time</span>
+                  </span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                  <div class="h-full w-full rounded-full bg-light-success"></div>
+                </div>
+              </div>
+
+              <!-- Wing B -->
+              <div data-wing-status="attention" class="wing-row rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col">
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Wing B — Assisted Living</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Lead: Maya Lin, RN • 18 residents</span>
+                  </div>
+                  <!-- COMPONENT: badge-warning -->
+                  <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-warning-container text-light-on-warning-container shrink-0">
+                    <span class="material-symbols-outlined text-label-md" aria-hidden="true">schedule</span>
+                    <span class="font-label text-label-sm tabular-nums" data-design-text-token="label-sm">1 hold • 2 due</span>
+                  </span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                  <div class="h-full w-4/5 rounded-full bg-light-primary"></div>
+                </div>
+              </div>
+
+              <!-- Wing C -->
+              <div data-wing-status="ok" class="wing-row rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col">
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Wing C — Skilled Nursing</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Lead: Priya Nair, RN • 14 residents</span>
+                  </div>
+                  <span data-component-id="badge-success-2" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-success-container text-light-on-success-container shrink-0">
+                    <span class="material-symbols-outlined text-label-md" aria-hidden="true">check_circle</span>
+                    <span class="font-label text-label-sm tabular-nums" data-design-text-token="label-sm">95% on time</span>
+                  </span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                  <div class="h-full w-11/12 rounded-full bg-light-success"></div>
+                </div>
+              </div>
+
+            </div>
+          </section>
+
+          <!-- Right Column: Exceptions & Consent Queue -->
+          <section class="lg:col-span-5 flex flex-col gap-gutter-lg">
+            <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Action queue</h2>
+
+            <!-- Action Card 1: Clinical Hold -->
+            <!-- COMPONENT: card-action -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="w-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">12:08 PM • Rm 211</span>
+                <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container shrink-0">
+                  <span class="material-symbols-outlined text-label-md" aria-hidden="true">pause_circle</span>
+                  <span class="font-label text-label-sm" data-design-text-token="label-sm">Clinical hold</span>
+                </span>
+              </header>
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Harold Jenkins — Metoprolol 25 mg</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+                  Held by Maya Lin, RN due to BP 94/58 mmHg. Dr. Elena Rostova notified.
+                </p>
+              </div>
+              <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-end">
+                <button type="button" class="inline-flex items-center justify-center min-h-[40px] px-gutter-lg py-gutter-xs rounded-md bg-light-secondary-container text-light-on-secondary-container hover:bg-light-surface-variant transition-colors duration-state-change ease-state-change">
+                  <span class="font-label text-label-md" data-design-text-token="label-md">Acknowledge review</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Action Card 2: Guardian Consent Verification -->
+            <article data-component-id="card-action-2" data-component-type="card" data-component-variant="action" class="w-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">2 requests</span>
+                <span data-component-id="badge-consent" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container shrink-0">
+                  <span class="material-symbols-outlined text-label-md" aria-hidden="true">verified_user</span>
+                  <span class="font-label text-label-sm" data-design-text-token="label-sm">Consent queue</span>
+                </span>
+              </header>
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Family guardian verification</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+                  Two family members submitted signed proxy forms for Wing A &amp; Wing C residents.
+                </p>
+              </div>
+              <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-end">
+                <button type="button" class="inline-flex items-center justify-center min-h-[40px] px-gutter-lg py-gutter-xs rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+                  <span class="font-label text-label-md" data-design-text-token="label-md">Verify consent</span>
+                </button>
+              </footer>
+            </article>
+
+          </section>
+        </div>
+
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      var filterTabs = document.querySelectorAll('[data-wing-filter]');
+      var wingRows = document.querySelectorAll('.wing-row');
+      filterTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          filterTabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.classList.remove('bg-light-primary', 'text-light-on-primary');
+            t.classList.add('text-light-on-surface-variant');
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.classList.add('bg-light-primary', 'text-light-on-primary');
+          tab.classList.remove('text-light-on-surface-variant');
+
+          var mode = tab.getAttribute('data-wing-filter');
+          wingRows.forEach(function (row) {
+            if (mode === 'all' || row.getAttribute('data-wing-status') === 'attention') {
+              row.removeAttribute('hidden');
+            } else {
+              row.setAttribute('hidden', '');
+            }
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,211 @@
+{
+  "common": {
+    "brandName": "CareDose",
+    "brandTagline": "Medication & Care Portal",
+    "safetyTitle": "Informational summary only — not medical advice",
+    "safetyBody": "CareDose records reminders, administration logs, inventory, and operational alerts. Contact your care team or prescribing doctor for clinical questions.",
+    "phaseOneBanner": "Phase 1 Foundation Preview — fictional sample data only; no authentication, database persistence, or clinical actions are active.",
+    "switchLanguage": "Switch language",
+    "themeLight": "Light theme",
+    "themeDark": "Dark theme",
+    "largePrint": "Large print",
+    "largePrintOn": "Large print active",
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "backToDesignSystem": "Design system",
+    "organizationTimezoneLabel": "Organization timezone: Asia/Kolkata (IST)",
+    "fictionalSampleTag": "Fictional sample"
+  },
+  "statuses": {
+    "upcoming": {
+      "label": "Upcoming",
+      "description": "Scheduled later in the current care day."
+    },
+    "due": {
+      "label": "Due",
+      "description": "Within the active scheduled administration window."
+    },
+    "overdue": {
+      "label": "Overdue",
+      "description": "Past the scheduled window and awaiting nurse follow-up."
+    },
+    "administered": {
+      "label": "Administered",
+      "description": "Recorded as given by an authorized caregiver."
+    },
+    "delayed": {
+      "label": "Delayed",
+      "description": "Postponed intentionally within the care shift schedule."
+    },
+    "refused": {
+      "label": "Refused",
+      "description": "Resident declined the scheduled dose; recorded by staff."
+    },
+    "not_given": {
+      "label": "Not Given",
+      "description": "Withheld per authorized instruction or operational note."
+    },
+    "missed": {
+      "label": "Missed",
+      "description": "Administration window closed without a recorded dose."
+    }
+  },
+  "nav": {
+    "patient": {
+      "today": "Today",
+      "careTeam": "Care team",
+      "consent": "Consent"
+    },
+    "nurse": {
+      "marLog": "MAR log",
+      "residents": "Residents",
+      "alerts": "Alerts"
+    },
+    "org": {
+      "overview": "Facility overview",
+      "staff": "Staff & shifts",
+      "residents": "Residents & consent",
+      "audit": "MAR audit log",
+      "settings": "Facility settings"
+    },
+    "platform": {
+      "tenants": "Tenants & orgs",
+      "health": "System health",
+      "security": "Security & compliance",
+      "billing": "Billing & plans",
+      "audit": "Global audit log"
+    }
+  },
+  "home": {
+    "eyebrow": "Phase 1 Foundation",
+    "title": "Warm Clinical Clarity for elderly care homes",
+    "subtitle": "Multi-tenant medication recordkeeping, operational alerts, and multilingual family visibility in English, Hindi, and Kannada.",
+    "openDesignSystem": "Open design system preview",
+    "shellDirectoryTitle": "Application layout shells",
+    "shellDirectorySubtitle": "Structural navigation shells derived from the Stitch visual reference without business workflows enabled.",
+    "openShell": "Preview shell"
+  },
+  "shells": {
+    "auth": {
+      "title": "Sign in to CareDose",
+      "subtitle": "Choose your portal to view schedules, log doses, or manage care facilities.",
+      "tabFamily": "Patient & family",
+      "tabStaff": "Staff & admin",
+      "familyEmailLabel": "Email or mobile number",
+      "consentCodeLabel": "Verified consent code",
+      "consentCodeHint": "Issued by your resident's care home after guardian approval.",
+      "familySubmit": "Open resident medicines (preview)",
+      "staffEmailLabel": "Facility work email",
+      "passwordLabel": "Password",
+      "staffSubmit": "Sign in to workspace (preview)",
+      "previewResult": "Phase 1 preview only — authentication will be wired in Phase 2."
+    },
+    "patient": {
+      "portalLabel": "Patient / Family Portal (Read-only)",
+      "residentLine": "Raghavendra Rao • Room 104 (Fictional)",
+      "consentBadge": "Verified family consent",
+      "heading": "Today's medicines",
+      "progressEyebrow": "Daily schedule",
+      "progressCount": "2 of 4 doses given",
+      "nextDose": "Next dose: Metformin 500 mg at 1:00 PM IST with lunch.",
+      "callCareTeam": "Call care team"
+    },
+    "nurse": {
+      "portalLabel": "Nurse / Caregiver Portal",
+      "staffLine": "Nurse Ananya Kulkarni • Wing B (Fictional)",
+      "shiftBadge": "07:00–15:00 IST",
+      "heading": "Medication log",
+      "roundLabel": "1:00 PM afternoon round",
+      "roundSummary": "2 due • 2 logged",
+      "roundNote": "Verify resident wristband before logging each dose."
+    },
+    "org": {
+      "portalLabel": "Organization Admin Workspace",
+      "orgName": "Shanti Nilaya Home",
+      "adminName": "Kavitha Deshmukh",
+      "adminRole": "Organization Admin",
+      "heading": "Facility overview",
+      "subtitle": "Shanti Nilaya Elders Home, Bengaluru • Day shift",
+      "statusBadge": "Audit logging enabled",
+      "primaryAction": "Export log (Phase 2)"
+    },
+    "platform": {
+      "portalLabel": "Super Admin Console",
+      "orgName": "Platform Ops",
+      "adminName": "Arjun Menon",
+      "adminRole": "Super Admin",
+      "heading": "Platform console",
+      "subtitle": "Multi-tenant care homes & NGOs across India",
+      "statusBadge": "Services nominal",
+      "primaryAction": "Provision org (Phase 2)"
+    }
+  },
+  "designSystem": {
+    "eyebrow": "Phase 1 • Warm Clinical Clarity",
+    "title": "CareDose Design System",
+    "subtitle": "Faithful token implementation from caredose_design_system.md and the Stitch visual audit, with WCAG-ready contrast and English/Hindi/Kannada localization.",
+    "controlsTitle": "Interactive preview controls",
+    "sections": {
+      "palettes": {
+        "title": "1. Light & dark semantic palettes",
+        "description": "Complete documented surface, primary, secondary, tertiary, error, success, and warning tokens for both light and dark themes."
+      },
+      "typography": {
+        "title": "2. Typography scale",
+        "description": "Instrument Sans for headings and labels, Alata for open body copy, and Source Code Pro for dosages, timestamps, and verification codes."
+      },
+      "spacing": {
+        "title": "3. Spacing scale (4px base)",
+        "description": "Consistent 4px-based gutters and 20px mobile page margins ensuring >=48px interactive touch targets."
+      },
+      "radii": {
+        "title": "4. Border radius & tonal elevation",
+        "description": "Soft human corners (6px to 20px + pill), tonal layering without heavy shadows, and zero glassmorphism."
+      },
+      "buttons": {
+        "title": "5. Buttons & touch targets",
+        "description": "Primary, secondary, outline, ghost, destructive, loading, disabled, and accessible icon-only button variants."
+      },
+      "forms": {
+        "title": "6. Inputs & form fields (React Hook Form + Zod)",
+        "description": "Typed inputs, textareas, selects, checkboxes, and radio groups validated with Zod. Preview only — no data is persisted."
+      },
+      "cards": {
+        "title": "7. Cards, badges, tables & state feedback",
+        "description": "Tonal card variants, numeric/dot badges, responsive tables, and calm empty, loading, and error states."
+      },
+      "statuses": {
+        "title": "8. Canonical medication status vocabulary (all 8 states)",
+        "description": "Every medication status pairs semantic surface color, a Lucide icon, and an explicit text label — never color alone."
+      },
+      "overlays": {
+        "title": "9. Tabs, dialogs, drawers, dropdowns & tooltips",
+        "description": "Keyboard-accessible Radix UI primitives styled with CareDose tokens and 240ms/160ms surface motion."
+      },
+      "responsive": {
+        "title": "10. Responsive grids & portal shells",
+        "description": "Fluid mobile (390px), tablet (768px), and 12-column desktop (1280px, max 1360px) layouts across all five application shells."
+      },
+      "accessibility": {
+        "title": "11. Accessibility, large print & reduced motion",
+        "description": "Large-print scaling toggle, visible focus indicators, tabular numerals, and prefers-reduced-motion compliance."
+      },
+      "localization": {
+        "title": "12. Localization & organization timezone formatting",
+        "description": "Live English, Hindi, and Kannada switching with explicit Asia/Kolkata timezone formatting."
+      }
+    },
+    "formDemo": {
+      "residentLabel": "Resident code",
+      "residentHint": "Fictional sample identifier (e.g., RES-204)",
+      "careNoteLabel": "Operational shift note",
+      "careNoteHint": "Record operational context only — never clinical prescriptions.",
+      "windowLabel": "Schedule window",
+      "deliveryModeLabel": "Reminder channel",
+      "consentAckLabel": "Confirmed informational-only scope",
+      "consentAckDesc": "I understand CareDose logs reminders and records without issuing medical advice.",
+      "submitBtn": "Validate sample form",
+      "validatedMsg": "Form validated locally with Zod (no data persisted in Phase 1)."
+    }
+  }
+}
