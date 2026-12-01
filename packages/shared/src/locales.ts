@@ -22,7 +22,7 @@ export const LOCALE_OPTIONS: Record<Locale, LocaleOption> = {
   },
   hi: {
     code: 'hi',
-    nativeLabel: 'हिन्दी',
+    nativeLabel: 'हिंदी',
     englishLabel: 'Hindi',
     bcp47: 'hi-IN',
   },

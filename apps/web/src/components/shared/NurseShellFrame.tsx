@@ -1,0 +1,137 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { Badge, InformationalNotice } from '@caredose/ui';
+import { usePathname } from '@/i18n/routing';
+import { DesktopLayout } from '@/layouts/DesktopLayout';
+import { TabletLayout } from '@/layouts/TabletLayout';
+import { MobileLayout, type NavItem } from '@/layouts/MobileLayout';
+import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
+import { NurseConfirmDialog } from '@/components/shared/NurseConfirmDialog';
+import { useNurseWorkspace, type NurseSection } from '@/components/shared/useNurseWorkspace';
+import { Bell, FileText, Home, Users } from 'lucide-react';
+
+function resolveActiveSection(pathname: string): NurseSection {
+  if (pathname.startsWith('/shells/nurse/residents')) return 'residents';
+  if (pathname.startsWith('/shells/nurse/shift')) return 'shift';
+  if (pathname.startsWith('/shells/nurse/alerts')) return 'alerts';
+  return 'mar';
+}
+
+const SECTION_TITLES: Record<NurseSection, string | null> = {
+  mar: null, // uses t('heading')
+  residents: 'Residents',
+  shift: 'Shift Overview',
+  alerts: 'Alerts',
+};
+
+export function NurseShellFrame({ children }: { children: ReactNode }) {
+  const t = useTranslations('shells.nurse');
+  const tCommon = useTranslations('common');
+  const pathname = usePathname();
+  const state = useNurseWorkspace();
+
+  const activeSection = resolveActiveSection(pathname);
+  const pageTitle = SECTION_TITLES[activeSection] ?? t('heading');
+
+  const desktopNavItems: NavItem[] = [
+    { id: 'mar', label: 'MAR Schedule', icon: FileText, href: '/shells/nurse' },
+    { id: 'residents', label: 'Residents', icon: Users, href: '/shells/nurse/residents' },
+    { id: 'shift', label: 'Shift Overview', icon: Home, href: '/shells/nurse/shift' },
+    {
+      id: 'alerts',
+      label: 'Alerts',
+      icon: Bell,
+      href: '/shells/nurse/alerts',
+      badgeCount: state.overdueDoses.length,
+    },
+  ];
+
+  const mobileNavItems: NavItem[] = [
+    { id: 'mar', label: 'MAR', icon: FileText, href: '/shells/nurse' },
+    { id: 'residents', label: 'Residents', icon: Users, href: '/shells/nurse/residents' },
+    { id: 'shift', label: 'Shift', icon: Home, href: '/shells/nurse/shift' },
+    {
+      id: 'alerts',
+      label: 'Alerts',
+      icon: Bell,
+      href: '/shells/nurse/alerts',
+      badgeCount: state.overdueDoses.length,
+    },
+  ];
+
+  const sharedBody = (
+    <>
+      <InformationalNotice title={tCommon('safetyTitle')} description={tCommon('safetyBody')} />
+      {children}
+      <NurseConfirmDialog
+        pendingDose={state.pendingDose}
+        onConfirm={state.handleConfirm}
+        onClose={state.handleCloseConfirm}
+      />
+    </>
+  );
+
+  return (
+    <DeviceAdaptiveSwitch
+      mobile={() => (
+        <MobileLayout
+          title={pageTitle}
+          subtitle="Assigned Caregiver · Current Shift"
+          navItems={mobileNavItems}
+          activeNavId={activeSection}
+          navAriaLabel="Nurse mobile navigation"
+          headerBadge={
+            state.overdueDoses.length > 0 ? (
+              <span className="bg-error text-on-error text-xs font-bold px-2 py-0.5 rounded-full">
+                {state.overdueDoses.length} overdue
+              </span>
+            ) : undefined
+          }
+        >
+          {sharedBody}
+        </MobileLayout>
+      )}
+      tablet={() => (
+        <TabletLayout
+          brandName={tCommon('brandName')}
+          workspaceName="Organization Name"
+          roleLabel="Nurse / Caregiver"
+          roleBadgeVariant="primary"
+          title={pageTitle}
+          subtitle="Assigned Caregiver · Current Shift"
+          footerPrimary="Assigned Caregiver"
+          footerSecondary="Current Shift"
+          navItems={desktopNavItems}
+          activeNavId={activeSection}
+          navAriaLabel="Nurse tablet navigation"
+        >
+          {sharedBody}
+        </TabletLayout>
+      )}
+      desktop={() => (
+        <DesktopLayout
+          brandName={tCommon('brandName')}
+          workspaceName="Organization Name"
+          roleLabel="Nurse / Caregiver"
+          roleBadgeVariant="primary"
+          title={pageTitle}
+          subtitle="Assigned Caregiver · Organization Name · Current Shift"
+          footerPrimary="Assigned Caregiver"
+          footerSecondary="Current Shift"
+          navItems={desktopNavItems}
+          activeNavId={activeSection}
+          navAriaLabel="Nurse desktop navigation"
+          headerActions={
+            state.overdueDoses.length > 0 ? (
+              <Badge variant="error">{state.overdueDoses.length} overdue</Badge>
+            ) : undefined
+          }
+        >
+          {sharedBody}
+        </DesktopLayout>
+      )}
+    />
+  );
+}

@@ -10,9 +10,9 @@ export interface InformationalNoticeProps {
   className?: string;
 }
 
-const DEFAULT_TITLE = 'Informational Use Only';
+const DEFAULT_TITLE = 'Informational summary only — not medical advice.';
 const DEFAULT_DESCRIPTION =
-  'CareDose is a medication reminder and administration recordkeeping platform. It does not prescribe medicines, diagnose conditions, or make clinical decisions. All clinical instructions must come from authorized healthcare professionals.';
+  'CareDose supports medication reminders, administration recordkeeping, inventory management, and operational alerts. Contact the prescribing doctor or authorized care team for clinical questions.';
 
 /**
  * Calm, persistent safety notice clarifying that CareDose provides

@@ -2,9 +2,8 @@
   "common": {
     "brandName": "CareDose",
     "brandTagline": "Medication & Care Portal",
-    "safetyTitle": "Informational summary only — not medical advice",
-    "safetyBody": "CareDose records reminders, administration logs, inventory, and operational alerts. Contact your care team or prescribing doctor for clinical questions.",
-    "phaseOneBanner": "Phase 1 Foundation Preview — fictional sample data only; no authentication, database persistence, or clinical actions are active.",
+    "safetyTitle": "Informational summary only — not medical advice.",
+    "safetyBody": "CareDose supports medication reminders, administration recordkeeping, inventory management, and operational alerts. Contact the prescribing doctor or authorized care team for clinical questions.",
     "switchLanguage": "Switch language",
     "themeLight": "Light theme",
     "themeDark": "Dark theme",
@@ -12,9 +11,7 @@
     "largePrintOn": "Large print active",
     "openMenu": "Open navigation menu",
     "closeMenu": "Close navigation menu",
-    "backToDesignSystem": "Design system",
-    "organizationTimezoneLabel": "Organization timezone: Asia/Kolkata (IST)",
-    "fictionalSampleTag": "Fictional sample"
+    "organizationTimezoneLabel": "Organization timezone: Asia/Kolkata (IST)"
   },
   "statuses": {
     "upcoming": {
@@ -77,67 +74,79 @@
     }
   },
   "home": {
-    "eyebrow": "Phase 1 Foundation",
-    "title": "Warm Clinical Clarity for elderly care homes",
-    "subtitle": "Multi-tenant medication recordkeeping, operational alerts, and multilingual family visibility in English, Hindi, and Kannada.",
-    "openDesignSystem": "Open design system preview",
-    "shellDirectoryTitle": "Application layout shells",
-    "shellDirectorySubtitle": "Structural navigation shells derived from the Stitch visual reference without business workflows enabled.",
-    "openShell": "Preview shell"
+    "title": "Medication Management & Care Coordination",
+    "subtitle": "A simpler way to manage medication schedules, administration records, inventory, and care alerts.",
+    "signInHeading": "Welcome to CareDose",
+    "signInDescription": "Sign in to access your authorized care workspace.",
+    "signInAction": "Sign in",
+    "rolesHeading": "Role-Based Workspaces",
+    "rolesDescription": "After signing in, your account is routed automatically to your authorized role and organization workspace.",
+    "roles": {
+      "patient": {
+        "title": "Patient / Family",
+        "description": "Read-only access to scheduled medications, administration logs, and care team updates."
+      },
+      "nurse": {
+        "title": "Nurse / Caregiver",
+        "description": "Shift medication administration records, overdue dose alerts, and resident rounds."
+      },
+      "orgAdmin": {
+        "title": "Organization Admin",
+        "description": "Facility oversight, staff shifts, inventory tracking, and compliance audit logs."
+      },
+      "superAdmin": {
+        "title": "Super Admin",
+        "description": "Multi-tenant organization onboarding, platform health, and security governance."
+      }
+    }
   },
   "shells": {
     "auth": {
-      "title": "Sign in to CareDose",
-      "subtitle": "Choose your portal to view schedules, log doses, or manage care facilities.",
-      "tabFamily": "Patient & family",
-      "tabStaff": "Staff & admin",
-      "familyEmailLabel": "Email or mobile number",
-      "consentCodeLabel": "Verified consent code",
-      "consentCodeHint": "Issued by your resident's care home after guardian approval.",
-      "familySubmit": "Open resident medicines (preview)",
-      "staffEmailLabel": "Facility work email",
+      "title": "Welcome to CareDose",
+      "subtitle": "Sign in to access your authorized care workspace.",
+      "emailLabel": "Email address",
       "passwordLabel": "Password",
-      "staffSubmit": "Sign in to workspace (preview)",
-      "previewResult": "Phase 1 preview only — authentication will be wired in Phase 2."
+      "submit": "Sign in",
+      "authRoutingNote": "Your authorized role and organization workspace are assigned automatically upon sign-in."
     },
     "patient": {
       "portalLabel": "Patient / Family Portal (Read-only)",
-      "residentLine": "Raghavendra Rao • Room 104 (Fictional)",
+      "residentLine": "Patient Name • Room / Bed",
       "consentBadge": "Verified family consent",
       "heading": "Today's medicines",
       "progressEyebrow": "Daily schedule",
-      "progressCount": "2 of 4 doses given",
-      "nextDose": "Next dose: Metformin 500 mg at 1:00 PM IST with lunch.",
+      "progressCount": "Daily administration summary",
+      "nextDose": "Upcoming scheduled doses appear here.",
       "callCareTeam": "Call care team"
     },
     "nurse": {
       "portalLabel": "Nurse / Caregiver Portal",
-      "staffLine": "Nurse Ananya Kulkarni • Wing B (Fictional)",
-      "shiftBadge": "07:00–15:00 IST",
-      "heading": "Medication log",
-      "roundLabel": "1:00 PM afternoon round",
-      "roundSummary": "2 due • 2 logged",
-      "roundNote": "Verify resident wristband before logging each dose."
+      "staffLine": "Assigned Caregiver • Current Shift",
+      "shiftBadge": "Current Shift",
+      "heading": "Medication Administration Record",
+      "roundLabel": "Active Medication Round",
+      "roundSummary": "Scheduled doses",
+      "roundNote": "Verify resident identification before logging each dose."
     },
     "org": {
       "portalLabel": "Organization Admin Workspace",
-      "orgName": "Shanti Nilaya Home",
-      "adminName": "Kavitha Deshmukh",
+      "orgName": "Organization Name",
+      "adminName": "Organization Admin",
       "adminRole": "Organization Admin",
       "heading": "Facility overview",
-      "subtitle": "Shanti Nilaya Elders Home, Bengaluru • Day shift",
+      "subtitle": "Organization Name • Current Shift",
       "statusBadge": "Audit logging enabled",
-      "primaryAction": "Export log (Phase 2)"
+      "primaryAction": "Export log"
     },
     "platform": {
       "portalLabel": "Super Admin Console",
-      "orgName": "Platform Ops",
-      "adminName": "Arjun Menon",
+      "orgName": "Platform Operations",
+      "adminName": "Super Admin",
       "adminRole": "Super Admin",
       "heading": "Platform console",
-      "subtitle": "Multi-tenant care homes & NGOs across India",
+      "subtitle": "Multi-tenant care organizations",
       "statusBadge": "Services nominal",
-      "primaryAction": "Provision org (Phase 2)"
+      "primaryAction": "Add organization"
     }
   },
   "designSystem": {

@@ -13,7 +13,8 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-primary text-on-primary hover:bg-primary-container',
+        primary:
+          'bg-primary text-on-primary hover:bg-primary-container dark:hover:text-on-primary-container',
         secondary: 'bg-secondary-container text-on-secondary-container hover:bg-surface-variant',
         outline:
           'bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container-low',

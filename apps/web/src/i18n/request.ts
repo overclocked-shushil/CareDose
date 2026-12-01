@@ -1,16 +1,28 @@
 import { getRequestConfig } from 'next-intl/server';
-import { isSupportedLocale } from '@caredose/shared';
+import { isSupportedLocale, type Locale } from '@caredose/shared';
 import { routing } from './routing';
 
-export default getRequestConfig(async ({ requestLocale }) => {
-  let locale = await requestLocale;
+const messageLoaders = {
+  en: () => import('../../messages/en.json'),
+  hi: () => import('../../messages/hi.json'),
+  kn: () => import('../../messages/kn.json'),
+} as const satisfies Record<Locale, () => Promise<{ default: Record<string, unknown> }>>;
 
-  if (!locale || !isSupportedLocale(locale)) {
-    locale = routing.defaultLocale;
+async function loadMessages(locale: Locale) {
+  const loader = messageLoaders[locale];
+  if (!loader) {
+    throw new Error(`Unsupported locale: ${locale}`);
   }
+  return (await loader()).default;
+}
+
+export default getRequestConfig(async ({ requestLocale }) => {
+  const requested = await requestLocale;
+  const locale: Locale =
+    requested && isSupportedLocale(requested) ? requested : routing.defaultLocale;
 
   return {
     locale,
-    messages: (await import(`../../messages/${locale}.json`)).default,
+    messages: await loadMessages(locale),
   };
 });

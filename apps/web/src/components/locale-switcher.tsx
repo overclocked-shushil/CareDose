@@ -33,7 +33,7 @@ export function LocaleSwitcher({ className }: { className?: string }): React.Rea
         <SelectContent>
           {SUPPORTED_LOCALES.map((code) => (
             <SelectItem key={code} value={code} data-testid={`locale-option-${code}`}>
-              {LOCALE_OPTIONS[code].nativeLabel} ({LOCALE_OPTIONS[code].englishLabel})
+              {LOCALE_OPTIONS[code].nativeLabel}
             </SelectItem>
           ))}
         </SelectContent>
