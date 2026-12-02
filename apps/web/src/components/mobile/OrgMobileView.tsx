@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Badge, Card, CardContent, InformationalNotice, Input, StatusBadge } from '@caredose/ui';
+import { Badge, Card, CardContent, InformationalNotice, Input } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { MobileLayout, type NavItem } from '@/layouts/MobileLayout';
 import type { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
 import { Bell, Home, Package, Search, Users } from 'lucide-react';
@@ -68,7 +69,7 @@ export function OrgMobileView({ state }: { state: ReturnType<typeof useOrgWorksp
                     {r.room} · {r.lastCheck}
                   </p>
                 </div>
-                <StatusBadge status={r.status} />
+                <LocalizedStatusBadge status={r.status} />
               </CardContent>
             </Card>
           ))}

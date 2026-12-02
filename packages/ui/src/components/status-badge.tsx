@@ -44,6 +44,8 @@ export interface StatusBadgeProps extends Omit<BadgeProps, 'variant' | 'icon' | 
   status: MedicationStatus;
   /** Optional translated label overriding the canonical English status label */
   label?: string;
+  /** Optional translated description used in the accessible name */
+  description?: string;
 }
 
 /**
@@ -52,12 +54,14 @@ export interface StatusBadgeProps extends Omit<BadgeProps, 'variant' | 'icon' | 
 export function StatusBadge({
   status,
   label,
+  description,
   size = 'sm',
   ...props
 }: StatusBadgeProps): React.ReactElement {
   const descriptor = MEDICATION_STATUS_MAP[status];
   const Icon = STATUS_ICON_COMPONENTS[descriptor.iconName];
   const displayLabel = label ?? descriptor.label;
+  const displayDescription = description ?? descriptor.description;
 
   return (
     <Badge
@@ -65,7 +69,7 @@ export function StatusBadge({
       variant={TONE_TO_BADGE_VARIANT[descriptor.tone]}
       size={size}
       icon={<Icon className="w-4 h-4" />}
-      aria-label={`${displayLabel}: ${descriptor.description}`}
+      aria-label={`${displayLabel}: ${displayDescription}`}
       {...props}
     >
       {displayLabel}

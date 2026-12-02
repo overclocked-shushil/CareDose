@@ -7,8 +7,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  StatusBadge,
 } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { useNurseWorkspace } from '@/components/shared/useNurseWorkspace';
 import type { NurseAlertCategory, NurseAlertItem } from '@/components/shared/workspace-data';
@@ -83,7 +83,7 @@ function AlertItemCard({
             <p className="text-xs text-on-surface-variant">{alert.roomBed}</p>
           </div>
           <div className="flex flex-col items-end gap-1.5 shrink-0">
-            <StatusBadge status={alert.category} />
+            <LocalizedStatusBadge status={alert.category} />
             <Badge variant={getAlertStateVariant(alert.alertStatus)}>{alert.alertStatus}</Badge>
           </div>
         </div>
@@ -283,7 +283,7 @@ export function NurseAlertsView() {
                           {alert.timestamp}
                         </td>
                         <td className="py-3 pr-4">
-                          <StatusBadge status={alert.category} />
+                          <LocalizedStatusBadge status={alert.category} />
                         </td>
                         <td className="py-3 pr-4">
                           <Badge variant={getAlertStateVariant(alert.alertStatus)}>

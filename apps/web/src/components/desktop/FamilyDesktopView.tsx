@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Card, CardContent, CardHeader, CardTitle, InformationalNotice, StatusBadge } from '@caredose/ui';
+import { Card, CardContent, CardHeader, CardTitle, InformationalNotice } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { DesktopLayout } from '@/layouts/DesktopLayout';
 import type { NavItem } from '@/layouts/MobileLayout';
 import type { useFamilyWorkspace } from '@/components/shared/useFamilyWorkspace';
@@ -122,7 +123,7 @@ export function FamilyDesktopView({ state }: { state: ReturnType<typeof useFamil
                       <td className="py-3 pr-4 text-on-surface-variant">{med.time}</td>
                       <td className="py-3 pr-4 text-on-surface-variant">{med.prescriber}</td>
                       <td className="py-3">
-                        <StatusBadge status={med.status} />
+                        <LocalizedStatusBadge status={med.status} />
                       </td>
                     </tr>
                   ))}

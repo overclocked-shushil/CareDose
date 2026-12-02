@@ -9,8 +9,8 @@ import {
   CardTitle,
   InformationalNotice,
   Input,
-  StatusBadge,
 } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { TabletLayout } from '@/layouts/TabletLayout';
 import type { NavItem } from '@/layouts/MobileLayout';
 import type { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
@@ -88,7 +88,7 @@ export function OrgTabletView({ state }: { state: ReturnType<typeof useOrgWorksp
                   <p className="text-sm font-medium text-on-surface">{r.name}</p>
                   <p className="text-xs text-on-surface-variant">{r.room}</p>
                 </div>
-                <StatusBadge status={r.status} />
+                <LocalizedStatusBadge status={r.status} />
               </div>
             ))}
           </CardContent>

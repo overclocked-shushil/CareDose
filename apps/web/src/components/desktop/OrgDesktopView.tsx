@@ -10,8 +10,8 @@ import {
   CardTitle,
   InformationalNotice,
   Input,
-  StatusBadge,
 } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { DesktopLayout } from '@/layouts/DesktopLayout';
 import type { NavItem } from '@/layouts/MobileLayout';
 import type { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
@@ -141,7 +141,7 @@ export function OrgDesktopView({ state }: { state: ReturnType<typeof useOrgWorks
                         {r.lastCheck}
                       </td>
                       <td className="py-3">
-                        <StatusBadge status={r.status} />
+                        <LocalizedStatusBadge status={r.status} />
                       </td>
                     </tr>
                   ))}

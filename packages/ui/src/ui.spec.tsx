@@ -21,7 +21,17 @@ describe('@caredose/ui', () => {
       expect(html).toContain('role="status"');
       expect(html).toContain('<svg');
       expect(html).toContain(descriptor.label);
+      expect(html).toContain(descriptor.description);
     }
+  });
+
+  it('uses a translated label and description in the accessible name', () => {
+    const html = renderToStaticMarkup(
+      <StatusBadge status="due" label="देय" description="वर्तमान निर्धारित दवा समय के भीतर।" />,
+    );
+    expect(html).toContain('देय');
+    expect(html).toContain('aria-label="देय: वर्तमान निर्धारित दवा समय के भीतर।"');
+    expect(html).not.toContain('>Due<');
   });
 
   it('renders Button with accessible minimum 48px height class', () => {

@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Card, CardContent, CardHeader, CardTitle, InformationalNotice, StatusBadge } from '@caredose/ui';
+import { Card, CardContent, CardHeader, CardTitle, InformationalNotice } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { TabletLayout } from '@/layouts/TabletLayout';
 import type { NavItem } from '@/layouts/MobileLayout';
 import type { useFamilyWorkspace } from '@/components/shared/useFamilyWorkspace';
@@ -97,7 +98,7 @@ export function FamilyTabletView({ state }: { state: ReturnType<typeof useFamily
                     {med.dose} · {med.time}
                   </p>
                 </div>
-                <StatusBadge status={med.status} />
+                <LocalizedStatusBadge status={med.status} />
               </div>
             ))}
           </CardContent>

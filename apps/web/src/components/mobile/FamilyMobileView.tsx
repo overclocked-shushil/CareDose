@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Card, CardContent, InformationalNotice, StatusBadge } from '@caredose/ui';
+import { Card, CardContent, InformationalNotice } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { MobileLayout, type NavItem } from '@/layouts/MobileLayout';
 import type { useFamilyWorkspace } from '@/components/shared/useFamilyWorkspace';
 import { Bell, ChevronDown, ChevronUp, FileText, Home, Pill } from 'lucide-react';
@@ -76,7 +77,7 @@ export function FamilyMobileView({ state }: { state: ReturnType<typeof useFamily
                   </p>
                   <p className="text-xs text-on-surface-variant">{med.prescriber}</p>
                 </div>
-                <StatusBadge status={med.status} />
+                <LocalizedStatusBadge status={med.status} />
               </CardContent>
             </Card>
           ))}
