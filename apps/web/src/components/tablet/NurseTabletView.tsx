@@ -1,6 +1,7 @@
 'use client';
 
-import { Badge, Button, Card, CardContent, Input, StatusBadge } from '@caredose/ui';
+import { Badge, Button, Card, CardContent, Input } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import type { NurseWorkspaceState } from '@/components/shared/useNurseWorkspace';
 import { CheckCircle, Clock, Search } from 'lucide-react';
 
@@ -65,7 +66,7 @@ export function NurseTabletView({ state }: { state: NurseWorkspaceState }) {
                     {dose.room}
                   </Badge>
                 </div>
-                <StatusBadge status={dose.status} />
+                <LocalizedStatusBadge status={dose.status} />
               </div>
               <p className="text-sm text-on-surface-variant">
                 {dose.medication} · <span className="font-mono">{dose.dose}</span>

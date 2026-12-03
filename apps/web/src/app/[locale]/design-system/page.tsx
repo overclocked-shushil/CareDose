@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link } from '@/i18n/routing';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import {
   Button,
   IconButton,
@@ -18,7 +19,6 @@ import {
   CardDescription,
   CardContent,
   Badge,
-  StatusBadge,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -490,7 +490,7 @@ export default function DesignSystemPage() {
                 key={status}
                 className="flex flex-col items-start gap-2 p-3 bg-surface-container rounded-md"
               >
-                <StatusBadge status={status} label={tStatuses(`${status}.label`)} />
+                <LocalizedStatusBadge status={status} />
                 <p className="text-xs text-on-surface-variant font-mono">{status}</p>
                 <p className="text-xs text-on-surface-variant">
                   {tStatuses(`${status}.description`)}
@@ -629,7 +629,7 @@ export default function DesignSystemPage() {
                         className="bg-surface border border-outline-variant rounded-md p-3 flex items-center justify-between"
                       >
                         <span className="text-xs font-medium text-on-surface">{med}</span>
-                        <StatusBadge status="due" label={tStatuses('due.label')} />
+                        <LocalizedStatusBadge status="due" />
                       </div>
                     ))}
                   </div>
@@ -675,7 +675,7 @@ export default function DesignSystemPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               {MEDICATION_STATUS_VALUES.map((s) => (
-                <StatusBadge key={s} status={s} label={tStatuses(`${s}.label`)} />
+                <LocalizedStatusBadge key={s} status={s} />
               ))}
             </div>
           </div>

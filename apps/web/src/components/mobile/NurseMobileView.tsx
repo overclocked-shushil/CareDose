@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, Button, Card, CardContent, Input, StatusBadge } from '@caredose/ui';
+import { Badge, Button, Card, CardContent, Input } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import type { NurseWorkspaceState } from '@/components/shared/useNurseWorkspace';
 import {
   AlertTriangle,
@@ -101,7 +102,7 @@ export function NurseMobileView({ state }: { state: NurseWorkspaceState }) {
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-2">
-                  <StatusBadge status={dose.status} />
+                  <LocalizedStatusBadge status={dose.status} />
                   {(dose.status === 'due' || dose.status === 'overdue') && (
                     <Button
                       variant="primary"
@@ -146,7 +147,7 @@ export function NurseMobileView({ state }: { state: NurseWorkspaceState }) {
                           {dose.medication} · {dose.scheduledTime}
                         </p>
                       </div>
-                      <StatusBadge status={dose.status} />
+                      <LocalizedStatusBadge status={dose.status} />
                     </CardContent>
                   </Card>
                 ))}

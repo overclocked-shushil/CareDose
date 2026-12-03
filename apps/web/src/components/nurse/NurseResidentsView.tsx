@@ -8,8 +8,8 @@ import {
   CardHeader,
   CardTitle,
   Input,
-  StatusBadge,
 } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { useNurseWorkspace } from '@/components/shared/useNurseWorkspace';
 import type { NurseResidentCareStatus, NurseResidentItem } from '@/components/shared/workspace-data';
@@ -113,7 +113,7 @@ function ResidentCard({ resident }: { resident: NurseResidentItem }) {
 
         <div className="pt-1 flex items-center justify-between gap-2">
           <span className="text-xs text-on-surface-variant">Current Round:</span>
-          <StatusBadge status={resident.doseStatus} />
+          <LocalizedStatusBadge status={resident.doseStatus} />
         </div>
       </CardContent>
     </Card>
@@ -280,7 +280,7 @@ export function NurseResidentsView() {
                             </Badge>
                           </td>
                           <td className="py-3">
-                            <StatusBadge status={resident.doseStatus} />
+                            <LocalizedStatusBadge status={resident.doseStatus} />
                           </td>
                         </tr>
                       ))

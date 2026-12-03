@@ -7,11 +7,29 @@ import {
   CardHeader,
   CardTitle,
   Input,
-  StatusBadge,
 } from '@caredose/ui';
+<<<<<<< HEAD
 import { Link } from '@/i18n/routing';
 import type { OrgWorkspaceState } from '@/components/shared/useOrgWorkspace';
 import { Search } from 'lucide-react';
+=======
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
+import { TabletLayout } from '@/layouts/TabletLayout';
+import type { NavItem } from '@/layouts/MobileLayout';
+import type { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
+import { Bell, Home, Package, Search, Users } from 'lucide-react';
+
+export function OrgTabletView({ state }: { state: ReturnType<typeof useOrgWorkspace> }) {
+  const t = useTranslations('shells.org');
+  const tCommon = useTranslations('common');
+
+  const navItems: NavItem[] = [
+    { id: 'overview', label: 'Facility Overview', icon: Home },
+    { id: 'staff', label: 'Staff & Shifts', icon: Users },
+    { id: 'inventory', label: 'Inventory', icon: Package },
+    { id: 'alerts', label: 'Alerts', icon: Bell, badgeCount: state.lowStockCount },
+  ];
+>>>>>>> 77f0388297a962ad767181a2f26d5ed23b3b12e3
 
 export function OrgTabletView({ state }: { state: OrgWorkspaceState }) {
   return (
@@ -62,7 +80,7 @@ export function OrgTabletView({ state }: { state: OrgWorkspaceState }) {
                   <p className="text-sm font-medium text-on-surface">{r.name}</p>
                   <p className="text-xs text-on-surface-variant">{r.room}</p>
                 </div>
-                <StatusBadge status={r.status} />
+                <LocalizedStatusBadge status={r.status} />
               </div>
             ))}
           </CardContent>

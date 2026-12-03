@@ -7,8 +7,8 @@ import {
   CardHeader,
   CardTitle,
   Input,
-  StatusBadge,
 } from '@caredose/ui';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { Link } from '@/i18n/routing';
 import type { NurseWorkspaceState } from '@/components/shared/useNurseWorkspace';
 import { AlertTriangle, CheckCircle, Clock, Search } from 'lucide-react';
@@ -104,7 +104,7 @@ export function NurseDesktopView({ state }: { state: NurseWorkspaceState }) {
                           </span>
                         </td>
                         <td className="py-3 pr-4">
-                          <StatusBadge status={dose.status} />
+                          <LocalizedStatusBadge status={dose.status} />
                         </td>
                         <td className="py-3">
                           {dose.status === 'due' || dose.status === 'overdue' ? (
