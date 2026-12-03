@@ -1,31 +1,9 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  InformationalNotice,
-  Input,
-} from '@caredose/ui';
-import { DesktopLayout } from '@/layouts/DesktopLayout';
-import type { NavItem } from '@/layouts/MobileLayout';
-import type { usePlatformWorkspace } from '@/components/shared/usePlatformWorkspace';
-import {
-  AlertTriangle,
-  Building2,
-  CheckCircle,
-  Clock,
-  Globe,
-  Search,
-  Settings,
-  ShieldCheck,
-  TrendingUp,
-  Users,
-} from 'lucide-react';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@caredose/ui';
+import { Link } from '@/i18n/routing';
+import type { PlatformWorkspaceState } from '@/components/shared/usePlatformWorkspace';
+import { AlertTriangle, Building2, CheckCircle, Clock, Search, TrendingUp, Users } from 'lucide-react';
 
 const PLATFORM_KPI = [
   { label: 'Total Organizations', value: '—', icon: Building2, color: 'text-primary' },
@@ -36,34 +14,9 @@ const PLATFORM_KPI = [
   { label: 'Pending Onboarding', value: '—', icon: Clock, color: 'text-warning' },
 ];
 
-export function PlatformDesktopView({ state }: { state: ReturnType<typeof usePlatformWorkspace> }) {
-  const t = useTranslations('shells.platform');
-  const tCommon = useTranslations('common');
-
-  const navItems: NavItem[] = [
-    { id: 'tenants', label: 'Organizations', icon: Building2 },
-    { id: 'monitoring', label: 'Platform Monitoring', icon: Globe },
-    { id: 'audit', label: 'Audit Log', icon: ShieldCheck },
-    { id: 'config', label: 'Platform Config', icon: Settings },
-  ];
-
+export function PlatformDesktopView({ state }: { state: PlatformWorkspaceState }) {
   return (
-    <DesktopLayout
-      brandName={tCommon('brandName')}
-      workspaceName={t('orgName')}
-      roleLabel={t('adminRole')}
-      roleBadgeVariant="error"
-      title={t('heading')}
-      subtitle={t('subtitle')}
-      footerPrimary={t('adminName')}
-      footerSecondary={t('orgName')}
-      navItems={navItems}
-      activeNavId={state.activeSection}
-      onNavChange={(id) => state.setActiveSection(id as typeof state.activeSection)}
-      navAriaLabel="Super admin desktop navigation"
-    >
-      <InformationalNotice title={tCommon('safetyTitle')} description={tCommon('safetyBody')} />
-
+    <div className="space-y-6">
       <div className="grid grid-cols-6 gap-4">
         {PLATFORM_KPI.map((kpi) => {
           const Icon = kpi.icon;
@@ -82,10 +35,10 @@ export function PlatformDesktopView({ state }: { state: ReturnType<typeof usePla
       <div className="grid grid-cols-12 gap-6 items-start">
         <div className="col-span-8">
           <Card variant="elevated">
-            <CardHeader className="flex flex-row items-center justify-between gap-4 pb-3">
+            <CardHeader className="flex flex-col gap-3 pb-3">
               <CardTitle className="text-base">Organizations</CardTitle>
-              <div className="flex items-center gap-2">
-                <div className="relative w-56">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <div className="relative flex-1 min-w-[200px] max-w-sm">
                   <Search
                     className="w-4 h-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2"
                     aria-hidden
@@ -94,20 +47,23 @@ export function PlatformDesktopView({ state }: { state: ReturnType<typeof usePla
                     value={state.searchQuery}
                     onChange={(e) => state.setSearchQuery(e.target.value)}
                     placeholder="Search organization..."
-                    className="pl-9"
+                    className="pl-9 w-full"
                     aria-label="Search organization"
                   />
                 </div>
-                {(['all', 'active', 'pending'] as const).map((status) => (
-                  <Button
-                    key={status}
-                    variant={state.statusFilter === status ? 'primary' : 'outline'}
-                    size="compact"
-                    onClick={() => state.setStatusFilter(status)}
-                  >
-                    {status === 'all' ? 'All' : status}
-                  </Button>
-                ))}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['all', 'active', 'pending'] as const).map((status) => (
+                    <Button
+                      key={status}
+                      variant={state.statusFilter === status ? 'primary' : 'outline'}
+                      size="compact"
+                      className="capitalize"
+                      onClick={() => state.setStatusFilter(status)}
+                    >
+                      {status === 'all' ? 'All' : status}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -155,8 +111,14 @@ export function PlatformDesktopView({ state }: { state: ReturnType<typeof usePla
 
         <div className="col-span-4 space-y-4">
           <Card variant="tonal">
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base">Platform Monitoring</CardTitle>
+              <Link
+                href="/shells/platform/monitoring"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View all
+              </Link>
             </CardHeader>
             <CardContent className="space-y-3">
               {state.monitoringMetrics.map((m) => (
@@ -172,6 +134,6 @@ export function PlatformDesktopView({ state }: { state: ReturnType<typeof usePla
           </Card>
         </div>
       </div>
-    </DesktopLayout>
+    </div>
   );
 }

@@ -1,40 +1,11 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
-import { Card, CardContent, CardHeader, CardTitle, InformationalNotice, StatusBadge } from '@caredose/ui';
-import { TabletLayout } from '@/layouts/TabletLayout';
-import type { NavItem } from '@/layouts/MobileLayout';
-import type { useFamilyWorkspace } from '@/components/shared/useFamilyWorkspace';
-import { Bell, FileText, Home, Pill } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, StatusBadge } from '@caredose/ui';
+import type { FamilyWorkspaceState } from '@/components/shared/useFamilyWorkspace';
 
-export function FamilyTabletView({ state }: { state: ReturnType<typeof useFamilyWorkspace> }) {
-  const t = useTranslations('shells.patient');
-  const tCommon = useTranslations('common');
-
-  const navItems: NavItem[] = [
-    { id: 'today', label: 'Schedule', icon: Pill },
-    { id: 'history', label: 'History', icon: FileText },
-    { id: 'updates', label: 'Care Updates', icon: Home },
-    { id: 'alerts', label: 'Notifications', icon: Bell, badgeCount: state.notifications.length },
-  ];
-
+export function FamilyTabletView({ state }: { state: FamilyWorkspaceState }) {
   return (
-    <TabletLayout
-      brandName={tCommon('brandName')}
-      workspaceName="Organization Name"
-      roleLabel="Patient / Family"
-      roleBadgeVariant="tertiary"
-      title="Patient Name"
-      subtitle="Room / Bed · Read-only Summary"
-      footerPrimary="Patient Name"
-      footerSecondary={t('portalLabel')}
-      navItems={navItems}
-      activeNavId={state.activeSection}
-      onNavChange={(id) => state.setActiveSection(id as typeof state.activeSection)}
-      navAriaLabel="Patient and family tablet navigation"
-    >
-      <InformationalNotice title={tCommon('safetyTitle')} description={tCommon('safetyBody')} />
-
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-4">
         <Card variant="featured">
           <CardContent className="pt-4 space-y-2">
@@ -67,7 +38,7 @@ export function FamilyTabletView({ state }: { state: ReturnType<typeof useFamily
 
         <Card variant="tonal">
           <CardHeader>
-            <CardTitle className="text-base">Care Updates & Alerts</CardTitle>
+            <CardTitle className="text-base">Care Updates &amp; Alerts</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {state.updates.map((u) => (
@@ -123,6 +94,6 @@ export function FamilyTabletView({ state }: { state: ReturnType<typeof useFamily
           </CardContent>
         </Card>
       </div>
-    </TabletLayout>
+    </div>
   );
 }

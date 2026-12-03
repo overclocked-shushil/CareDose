@@ -1,53 +1,27 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import {
   Badge,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-  InformationalNotice,
   Input,
   StatusBadge,
 } from '@caredose/ui';
-import { TabletLayout } from '@/layouts/TabletLayout';
-import type { NavItem } from '@/layouts/MobileLayout';
-import type { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
-import { Bell, Home, Package, Search, Users } from 'lucide-react';
+import { Link } from '@/i18n/routing';
+import type { OrgWorkspaceState } from '@/components/shared/useOrgWorkspace';
+import { Search } from 'lucide-react';
 
-export function OrgTabletView({ state }: { state: ReturnType<typeof useOrgWorkspace> }) {
-  const t = useTranslations('shells.org');
-  const tCommon = useTranslations('common');
-
-  const navItems: NavItem[] = [
-    { id: 'overview', label: 'Facility Overview', icon: Home },
-    { id: 'staff', label: 'Staff & Shifts', icon: Users },
-    { id: 'inventory', label: 'Inventory', icon: Package },
-    { id: 'alerts', label: 'Alerts', icon: Bell, badgeCount: state.lowStockCount },
-  ];
-
+export function OrgTabletView({ state }: { state: OrgWorkspaceState }) {
   return (
-    <TabletLayout
-      brandName={tCommon('brandName')}
-      workspaceName={t('orgName')}
-      roleLabel={t('adminRole')}
-      roleBadgeVariant="primary"
-      title={t('heading')}
-      subtitle={t('subtitle')}
-      footerPrimary={t('adminName')}
-      footerSecondary={t('orgName')}
-      navItems={navItems}
-      activeNavId={state.activeSection}
-      onNavChange={(id) => state.setActiveSection(id as typeof state.activeSection)}
-      navAriaLabel="Organization admin tablet navigation"
-    >
-      <InformationalNotice title={tCommon('safetyTitle')} description={tCommon('safetyBody')} />
-
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-4">
         <Card variant="elevated">
           <CardContent className="py-4">
-            <p className="text-2xl font-bold font-heading text-primary">4</p>
+            <p className="text-2xl font-bold font-heading text-primary">
+              {state.filteredResidents.length}
+            </p>
             <p className="text-xs font-medium text-on-surface mt-0.5">Active Residents</p>
           </CardContent>
         </Card>
@@ -68,7 +42,7 @@ export function OrgTabletView({ state }: { state: ReturnType<typeof useOrgWorksp
           value={state.searchQuery}
           onChange={(e) => state.setSearchQuery(e.target.value)}
           placeholder="Search resident or room..."
-          className="pl-9"
+          className="pl-9 w-full"
           aria-label="Search resident or room"
         />
       </div>
@@ -95,8 +69,14 @@ export function OrgTabletView({ state }: { state: ReturnType<typeof useOrgWorksp
         </Card>
 
         <Card variant="tonal">
-          <CardHeader>
-            <CardTitle className="text-base">Staff Shifts & Inventory</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className="text-base">Staff Shifts &amp; Inventory</CardTitle>
+            <Link
+              href="/shells/org/staff"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Manage
+            </Link>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {state.staffShifts.map((s) => (
@@ -118,6 +98,6 @@ export function OrgTabletView({ state }: { state: ReturnType<typeof useOrgWorksp
           </CardContent>
         </Card>
       </div>
-    </TabletLayout>
+    </div>
   );
 }

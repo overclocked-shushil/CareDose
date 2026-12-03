@@ -1,6 +1,5 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import {
   Badge,
   Button,
@@ -8,19 +7,15 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  InformationalNotice,
   Input,
   StatusBadge,
 } from '@caredose/ui';
-import { DesktopLayout } from '@/layouts/DesktopLayout';
-import type { NavItem } from '@/layouts/MobileLayout';
-import type { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
+import { Link } from '@/i18n/routing';
+import type { OrgWorkspaceState } from '@/components/shared/useOrgWorkspace';
 import {
   AlertTriangle,
   BarChart3,
-  Bell,
   CheckCircle,
-  Home,
   Package,
   Pill,
   Search,
@@ -38,34 +33,9 @@ const KPI_CARDS = [
   { label: 'Adherence Rate', value: '—', change: 'Last 30 days', icon: TrendingUp, color: 'text-primary' },
 ];
 
-export function OrgDesktopView({ state }: { state: ReturnType<typeof useOrgWorkspace> }) {
-  const t = useTranslations('shells.org');
-  const tCommon = useTranslations('common');
-
-  const navItems: NavItem[] = [
-    { id: 'overview', label: 'Dashboard', icon: Home },
-    { id: 'staff', label: 'Staff & Shifts', icon: Users },
-    { id: 'inventory', label: 'Inventory', icon: Package },
-    { id: 'alerts', label: 'Alerts', icon: Bell, badgeCount: state.lowStockCount },
-  ];
-
+export function OrgDesktopView({ state }: { state: OrgWorkspaceState }) {
   return (
-    <DesktopLayout
-      brandName={tCommon('brandName')}
-      workspaceName={t('orgName')}
-      roleLabel={t('adminRole')}
-      roleBadgeVariant="primary"
-      title={t('heading')}
-      subtitle={t('subtitle')}
-      footerPrimary={t('adminName')}
-      footerSecondary={t('orgName')}
-      navItems={navItems}
-      activeNavId={state.activeSection}
-      onNavChange={(id) => state.setActiveSection(id as typeof state.activeSection)}
-      navAriaLabel="Organization admin desktop navigation"
-    >
-      <InformationalNotice title={tCommon('safetyTitle')} description={tCommon('safetyBody')} />
-
+    <div className="space-y-6">
       <div className="grid grid-cols-6 gap-4">
         {KPI_CARDS.map((kpi) => {
           const Icon = kpi.icon;
@@ -85,10 +55,10 @@ export function OrgDesktopView({ state }: { state: ReturnType<typeof useOrgWorks
       <div className="grid grid-cols-12 gap-6 items-start">
         <div className="col-span-8">
           <Card variant="elevated">
-            <CardHeader className="flex flex-row items-center justify-between gap-4 pb-3">
+            <CardHeader className="flex flex-col gap-3 pb-3">
               <CardTitle className="text-base">Residents — Today&apos;s Status</CardTitle>
-              <div className="flex items-center gap-2">
-                <div className="relative w-56">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <div className="relative flex-1 min-w-[200px] max-w-sm">
                   <Search
                     className="w-4 h-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2"
                     aria-hidden
@@ -97,20 +67,23 @@ export function OrgDesktopView({ state }: { state: ReturnType<typeof useOrgWorks
                     value={state.searchQuery}
                     onChange={(e) => state.setSearchQuery(e.target.value)}
                     placeholder="Search resident..."
-                    className="pl-9"
+                    className="pl-9 w-full"
                     aria-label="Search resident"
                   />
                 </div>
-                {(['all', 'overdue', 'due', 'administered'] as const).map((status) => (
-                  <Button
-                    key={status}
-                    variant={state.statusFilter === status ? 'primary' : 'outline'}
-                    size="compact"
-                    onClick={() => state.setStatusFilter(status)}
-                  >
-                    {status === 'all' ? 'All' : status}
-                  </Button>
-                ))}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['all', 'overdue', 'due', 'administered'] as const).map((status) => (
+                    <Button
+                      key={status}
+                      variant={state.statusFilter === status ? 'primary' : 'outline'}
+                      size="compact"
+                      className="capitalize"
+                      onClick={() => state.setStatusFilter(status)}
+                    >
+                      {status === 'all' ? 'All' : status}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -153,11 +126,17 @@ export function OrgDesktopView({ state }: { state: ReturnType<typeof useOrgWorks
 
         <div className="col-span-4 space-y-4">
           <Card variant="tonal">
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-primary" aria-hidden />
-                Staff & Shifts
+                Staff &amp; Shifts
               </CardTitle>
+              <Link
+                href="/shells/org/staff"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View all
+              </Link>
             </CardHeader>
             <CardContent className="space-y-2.5">
               {state.staffShifts.map((s) => (
@@ -175,11 +154,17 @@ export function OrgDesktopView({ state }: { state: ReturnType<typeof useOrgWorks
           </Card>
 
           <Card variant="elevated">
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <Settings className="w-4 h-4 text-warning" aria-hidden />
                 Inventory Overview
               </CardTitle>
+              <Link
+                href="/shells/org/inventory"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View all
+              </Link>
             </CardHeader>
             <CardContent className="space-y-2.5">
               {state.inventory.map((inv) => (
@@ -197,6 +182,6 @@ export function OrgDesktopView({ state }: { state: ReturnType<typeof useOrgWorks
           </Card>
         </div>
       </div>
-    </DesktopLayout>
+    </div>
   );
 }

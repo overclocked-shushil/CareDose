@@ -146,7 +146,65 @@
       "heading": "Platform console",
       "subtitle": "Multi-tenant care organizations",
       "statusBadge": "Services nominal",
-      "primaryAction": "Add organization"
+      "primaryAction": "Add organization",
+      "nav": {
+        "organizations": "Organizations",
+        "monitoring": "Platform Monitoring",
+        "audit": "Audit Log",
+        "config": "Platform Config",
+        "monitoringShort": "Monitor",
+        "auditShort": "Audit",
+        "configShort": "Config"
+      },
+      "monitoring": {
+        "title": "Platform Monitoring",
+        "subtitle": "Monitor CareDose infrastructure, background services, and platform-wide operational health.",
+        "previewBadge": "Development Preview — Simulated Sample Data",
+        "refresh": "Refresh",
+        "lastUpdated": "Last updated",
+        "statusHealthy": "Monitoring Active (Preview)",
+        "searchPlaceholder": "Search services or categories...",
+        "allServices": "All Services",
+        "operational": "Operational",
+        "degraded": "Degraded",
+        "unavailable": "Unavailable",
+        "unknown": "Unknown",
+        "serviceStatusTitle": "Service Status",
+        "jobQueueTitle": "Background Job Monitoring (BullMQ Preview)",
+        "notificationTitle": "Notification Service Monitoring",
+        "details": "Details",
+        "close": "Close"
+      },
+      "audit": {
+        "title": "Audit Log",
+        "subtitle": "Review platform activity, administrative actions, and security events.",
+        "appendOnlyBadge": "Append-Only · Immutable View",
+        "previewNotice": "Frontend audit interface in preview mode — immutable backend audit storage is required for production persistence.",
+        "exportCsv": "Export CSV (Preview)",
+        "exportPreviewMsg": "CSV export preview generated for current filters (secrets redacted). Backend authorization required in production.",
+        "searchPlaceholder": "Search event ID, actor, or org ID...",
+        "allCategories": "All Categories",
+        "allOutcomes": "All Outcomes",
+        "clearFilters": "Clear filters",
+        "viewDetails": "View Details",
+        "close": "Close",
+        "previous": "Previous",
+        "next": "Next"
+      },
+      "config": {
+        "title": "Platform Configuration",
+        "subtitle": "Manage global platform settings and operational preferences.",
+        "previewBanner": "Preview-only configuration — changes apply to the current browser session only and are not persisted to a backend service.",
+        "envLabel": "Environment",
+        "versionLabel": "Config Version",
+        "lastUpdatedLabel": "Last Updated",
+        "unsavedChanges": "Unsaved changes",
+        "saveChanges": "Save Changes",
+        "cancel": "Cancel",
+        "confirmTitle": "Confirm Configuration Update",
+        "confirmDesc": "High-impact platform settings require explicit confirmation. In preview mode, changes are stored in session state only.",
+        "confirmAction": "Confirm Preview Update"
+      }
     }
   },
   "designSystem": {

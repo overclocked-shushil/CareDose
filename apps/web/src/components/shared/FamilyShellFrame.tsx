@@ -1,0 +1,129 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { InformationalNotice } from '@caredose/ui';
+import { usePathname } from '@/i18n/routing';
+import { DesktopLayout } from '@/layouts/DesktopLayout';
+import { TabletLayout } from '@/layouts/TabletLayout';
+import { MobileLayout, type NavItem } from '@/layouts/MobileLayout';
+import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
+import { useFamilyWorkspace, type FamilySection } from '@/components/shared/useFamilyWorkspace';
+import { Bell, FileText, Home, Pill } from 'lucide-react';
+
+function resolveActiveSection(pathname: string): FamilySection {
+  if (pathname.startsWith('/shells/family/history')) return 'history';
+  if (pathname.startsWith('/shells/family/updates')) return 'updates';
+  if (pathname.startsWith('/shells/family/notifications')) return 'alerts';
+  return 'today';
+}
+
+export function FamilyShellFrame({ children }: { children: ReactNode }) {
+  const t = useTranslations('shells.patient');
+  const tCommon = useTranslations('common');
+  const pathname = usePathname();
+  const state = useFamilyWorkspace();
+
+  const activeSection = resolveActiveSection(pathname);
+
+  const desktopNavItems: NavItem[] = [
+    { id: 'today', label: 'Medication Schedule', icon: Pill, href: '/shells/family' },
+    {
+      id: 'history',
+      label: 'Administration History',
+      icon: FileText,
+      href: '/shells/family/history',
+    },
+    { id: 'updates', label: 'Care Updates', icon: Home, href: '/shells/family/updates' },
+    {
+      id: 'alerts',
+      label: 'Notifications',
+      icon: Bell,
+      href: '/shells/family/notifications',
+      badgeCount: state.unreadNotificationCount,
+    },
+  ];
+
+  const tabletNavItems: NavItem[] = [
+    { id: 'today', label: 'Schedule', icon: Pill, href: '/shells/family' },
+    { id: 'history', label: 'History', icon: FileText, href: '/shells/family/history' },
+    { id: 'updates', label: 'Care Updates', icon: Home, href: '/shells/family/updates' },
+    {
+      id: 'alerts',
+      label: 'Notifications',
+      icon: Bell,
+      href: '/shells/family/notifications',
+      badgeCount: state.unreadNotificationCount,
+    },
+  ];
+
+  const mobileNavItems: NavItem[] = [
+    { id: 'today', label: 'Schedule', icon: Pill, href: '/shells/family' },
+    { id: 'history', label: 'History', icon: FileText, href: '/shells/family/history' },
+    { id: 'updates', label: 'Updates', icon: Home, href: '/shells/family/updates' },
+    {
+      id: 'alerts',
+      label: 'Alerts',
+      icon: Bell,
+      href: '/shells/family/notifications',
+      badgeCount: state.unreadNotificationCount,
+    },
+  ];
+
+  const sharedBody = (
+    <>
+      <InformationalNotice title={tCommon('safetyTitle')} description={tCommon('safetyBody')} />
+      {children}
+    </>
+  );
+
+  return (
+    <DeviceAdaptiveSwitch
+      mobile={() => (
+        <MobileLayout
+          title="Patient Name"
+          subtitle="Room / Bed · Organization Name"
+          navItems={mobileNavItems}
+          activeNavId={activeSection}
+          navAriaLabel="Patient and family mobile navigation"
+        >
+          {sharedBody}
+        </MobileLayout>
+      )}
+      tablet={() => (
+        <TabletLayout
+          brandName={tCommon('brandName')}
+          workspaceName="Organization Name"
+          roleLabel="Patient / Family"
+          roleBadgeVariant="tertiary"
+          title="Patient Name"
+          subtitle="Room / Bed · Read-only Summary"
+          footerPrimary="Patient Name"
+          footerSecondary={t('portalLabel')}
+          navItems={tabletNavItems}
+          activeNavId={activeSection}
+          navAriaLabel="Patient and family tablet navigation"
+        >
+          {sharedBody}
+        </TabletLayout>
+      )}
+      desktop={() => (
+        <DesktopLayout
+          brandName={tCommon('brandName')}
+          workspaceName="Organization Name"
+          roleLabel="Patient / Family"
+          roleBadgeVariant="tertiary"
+          title="Patient Name"
+          subtitle="Room / Bed · Read-only Care Summary"
+          footerPrimary="Patient Name"
+          footerSecondary={t('portalLabel')}
+          navItems={desktopNavItems}
+          activeNavId={activeSection}
+          navAriaLabel="Patient and family desktop navigation"
+        >
+          {sharedBody}
+        </DesktopLayout>
+      )}
+    />
+  );
+}

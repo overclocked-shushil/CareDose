@@ -1,48 +1,13 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
-import {
-  Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  InformationalNotice,
-  Input,
-} from '@caredose/ui';
-import { TabletLayout } from '@/layouts/TabletLayout';
-import type { NavItem } from '@/layouts/MobileLayout';
-import type { usePlatformWorkspace } from '@/components/shared/usePlatformWorkspace';
-import { Building2, Globe, Search, Settings, ShieldCheck } from 'lucide-react';
+import { Badge, Card, CardContent, CardHeader, CardTitle, Input } from '@caredose/ui';
+import { Link } from '@/i18n/routing';
+import type { PlatformWorkspaceState } from '@/components/shared/usePlatformWorkspace';
+import { Search } from 'lucide-react';
 
-export function PlatformTabletView({ state }: { state: ReturnType<typeof usePlatformWorkspace> }) {
-  const t = useTranslations('shells.platform');
-  const tCommon = useTranslations('common');
-
-  const navItems: NavItem[] = [
-    { id: 'tenants', label: 'Organizations', icon: Building2 },
-    { id: 'monitoring', label: 'Monitoring', icon: Globe },
-    { id: 'audit', label: 'Audit Log', icon: ShieldCheck },
-    { id: 'config', label: 'Platform Config', icon: Settings },
-  ];
-
+export function PlatformTabletView({ state }: { state: PlatformWorkspaceState }) {
   return (
-    <TabletLayout
-      brandName={tCommon('brandName')}
-      workspaceName={t('orgName')}
-      roleLabel={t('adminRole')}
-      roleBadgeVariant="error"
-      title={t('heading')}
-      subtitle={t('subtitle')}
-      footerPrimary={t('adminName')}
-      footerSecondary={t('orgName')}
-      navItems={navItems}
-      activeNavId={state.activeSection}
-      onNavChange={(id) => state.setActiveSection(id as typeof state.activeSection)}
-      navAriaLabel="Super admin tablet navigation"
-    >
-      <InformationalNotice title={tCommon('safetyTitle')} description={tCommon('safetyBody')} />
-
+    <div className="space-y-5">
       <div className="relative">
         <Search
           className="w-4 h-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2"
@@ -52,7 +17,7 @@ export function PlatformTabletView({ state }: { state: ReturnType<typeof usePlat
           value={state.searchQuery}
           onChange={(e) => state.setSearchQuery(e.target.value)}
           placeholder="Search organizations..."
-          className="pl-9"
+          className="pl-9 w-full"
           aria-label="Search organizations"
         />
       </div>
@@ -83,8 +48,14 @@ export function PlatformTabletView({ state }: { state: ReturnType<typeof usePlat
         </Card>
 
         <Card variant="tonal">
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle className="text-base">Platform Monitoring</CardTitle>
+            <Link
+              href="/shells/platform/monitoring"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Details
+            </Link>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {state.monitoringMetrics.map((m) => (
@@ -102,6 +73,6 @@ export function PlatformTabletView({ state }: { state: ReturnType<typeof usePlat
           </CardContent>
         </Card>
       </div>
-    </TabletLayout>
+    </div>
   );
 }
