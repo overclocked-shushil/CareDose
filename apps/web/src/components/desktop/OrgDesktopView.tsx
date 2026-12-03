@@ -9,15 +9,9 @@ import {
   CardTitle,
   Input,
 } from '@caredose/ui';
-<<<<<<< HEAD
 import { Link } from '@/i18n/routing';
-import type { OrgWorkspaceState } from '@/components/shared/useOrgWorkspace';
-=======
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
-import { DesktopLayout } from '@/layouts/DesktopLayout';
-import type { NavItem } from '@/layouts/MobileLayout';
-import type { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
->>>>>>> 77f0388297a962ad767181a2f26d5ed23b3b12e3
+import type { OrgWorkspaceState } from '@/components/shared/useOrgWorkspace';
 import {
   AlertTriangle,
   BarChart3,

@@ -1,28 +1,8 @@
 'use client';
 
-<<<<<<< HEAD
-import { Card, CardContent, CardHeader, CardTitle, StatusBadge } from '@caredose/ui';
-import type { FamilyWorkspaceState } from '@/components/shared/useFamilyWorkspace';
-=======
-import { useTranslations } from 'next-intl';
-import { Card, CardContent, CardHeader, CardTitle, InformationalNotice } from '@caredose/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@caredose/ui';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
-import { TabletLayout } from '@/layouts/TabletLayout';
-import type { NavItem } from '@/layouts/MobileLayout';
-import type { useFamilyWorkspace } from '@/components/shared/useFamilyWorkspace';
-import { Bell, FileText, Home, Pill } from 'lucide-react';
-
-export function FamilyTabletView({ state }: { state: ReturnType<typeof useFamilyWorkspace> }) {
-  const t = useTranslations('shells.patient');
-  const tCommon = useTranslations('common');
-
-  const navItems: NavItem[] = [
-    { id: 'today', label: 'Schedule', icon: Pill },
-    { id: 'history', label: 'History', icon: FileText },
-    { id: 'updates', label: 'Care Updates', icon: Home },
-    { id: 'alerts', label: 'Notifications', icon: Bell, badgeCount: state.notifications.length },
-  ];
->>>>>>> 77f0388297a962ad767181a2f26d5ed23b3b12e3
+import type { FamilyWorkspaceState } from '@/components/shared/useFamilyWorkspace';
 
 export function FamilyTabletView({ state }: { state: FamilyWorkspaceState }) {
   return (
