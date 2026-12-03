@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "CareDose — Multi-tenant medication management platform for old-age homes and NGOs in India",
-  "packageManager": "pnpm@9.15.4",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=20.11.0",
     "pnpm": ">=9.0.0"
