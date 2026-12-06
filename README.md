@@ -2,56 +2,153 @@
 
 Multi-tenant medication management platform for old-age homes and NGOs in India.
 
-> **Phase 1: Project Setup and Design System Foundation**
-> CareDose is for medication reminders, administration recordkeeping, inventory tracking, and operational alerts only. It does not prescribe medicines, diagnose conditions, or make clinical decisions.
+> **Non-Clinical Safety Boundary:** CareDose is strictly for medication reminders, administration recordkeeping, inventory tracking, operational alerts, and staff-written shift handover note shortening. It does **not** prescribe medicines, diagnose conditions, recommend doses, or make clinical decisions.
+
+---
 
 ## Monorepo Structure
 
 ```text
-caredose/
+CareDose/
 ├── apps/
-│   ├── web/          # Next.js App Router + Tailwind + next-intl (en, hi, kn)
-│   ├── api/          # NestJS modular monolith API scaffold (/api/health)
-│   ├── worker/       # NestJS + BullMQ background worker scaffold
-│   └── llm-gateway/  # Express + Zod isolated LLM gateway stub
+│   ├── web/              # Next.js 15 App Router + Tailwind + next-intl (en, hi, kn)
+│   ├── api/              # NestJS modular monolith API (/api/health, /api/handovers, /api/summaries)
+│   ├── worker/           # BullMQ background worker (handover-generation + planned Phase 2+ stubs)
+│   └── llm-gateway/      # Express + Zod isolated SLM gateway (/health, /v1/summarize, /v1/handover)
 ├── packages/
-│   ├── shared/       # Shared types, roles, locales, 8 medication statuses, tokens
-│   ├── ui/           # Reusable Warm Clinical Clarity components (shadcn/ui + Radix)
-│   └── config/       # Shared ESLint, Prettier, and TypeScript configs
-├── design-reference/ # Original Stitch design exports (preserved unchanged)
-├── docs/             # UI audit and Phase 1 architecture notes
-└── tests/            # Integration and Playwright E2E test suites
+│   ├── shared/           # Shared types, roles, locales, 8 medication statuses, tokens, handover & safety
+│   ├── ui/               # Warm Clinical Clarity components (shadcn/ui + Radix)
+│   └── config/           # Shared ESLint, Prettier, and TypeScript configs
+├── services/
+│   └── slm-inference/    # Python 3.11 FastAPI service loading Falconsai/medical_summarization
+├── design-reference/     # Original Stitch design exports (preserved unchanged)
+├── docs/                 # Architecture, UI audit, SLM integration, and i18n review docs
+├── tests/                # Integration, Playwright E2E (+ axe-core), and golden fixtures
+├── docker-compose.yml    # Local Redis (AOF) + self-hosted slm-inference container
+└── PROJECT_SUMMARY.md    # Single-file overview of the entire codebase
 ```
 
-## Quick Start
+---
 
-1. Copy `.env.example` to `.env` (no Supabase credentials are required for Phase 1):
-   ```bash
-   cp .env.example .env
-   ```
-2. Install dependencies:
-   ```bash
-   pnpm install
-   ```
-3. (Optional) Start local Redis for queue infrastructure verification:
-   ```bash
-   docker compose up -d redis
-   ```
-4. Start the web preview:
-   ```bash
-   pnpm --filter @caredose/web dev
-   ```
-5. Open:
-   - Home & shell directory: `http://localhost:3000/en`
-   - Design system showcase: `http://localhost:3000/en/design-system`
-   - Hindi / Kannada previews: `http://localhost:3000/hi/design-system`, `http://localhost:3000/kn/design-system`
-   - Portal shells: `/en/shells/auth`, `/en/shells/family`, `/en/shells/nurse`, `/en/shells/org`, `/en/shells/platform`
+## Prerequisites
 
-## Verification Commands
+- **Node.js** `>= 20.11.0`
+- **pnpm** `>= 9.0.0` (repo `packageManager` is `pnpm@12.23.0`)
+- **Docker & Docker Compose** (for local Redis and self-hosted `slm-inference`)
+- **Python** `3.11` (only needed if running `services/slm-inference` or `pytest` outside Docker)
 
-- Typecheck: `pnpm -r typecheck`
-- Lint: `pnpm -r lint`
-- Format check: `pnpm format:check`
-- Unit tests: `pnpm -r test`
-- Integration tests: `pnpm test:integration`
-- E2E tests (with web server running): `pnpm test:e2e`
+---
+
+## Quick Start (Web Preview Only)
+
+If you only want to run the Next.js frontend and portal shells (no Docker or Python required):
+
+```bash
+# 1. Copy environment template
+cp .env.example .env
+
+# 2. Install Node workspace dependencies
+pnpm install
+
+# 3. Build shared workspace libraries
+pnpm --filter @caredose/shared --filter @caredose/ui build
+
+# 4. Start the web app
+pnpm --filter @caredose/web dev
+```
+
+Open:
+- **Home & shell directory:** `http://localhost:3000/en`
+- **Design system showcase:** `http://localhost:3000/en/design-system`
+- **Hindi / Kannada previews:** `http://localhost:3000/hi/design-system`, `http://localhost:3000/kn/design-system`
+- **Portal shells:** `/en/shells/auth`, `/en/shells/family`, `/en/shells/nurse`, `/en/shells/nurse/handover`, `/en/shells/org`, `/en/shells/platform`
+
+---
+
+## Full Stack Setup (with Self-Hosted SLM + Redis)
+
+To run the full shift-handover pipeline end to end:
+
+### 1. Configure `.env`
+
+Copy `.env.example` to `.env` and verify the SLM & gateway settings:
+
+```env
+SLM_PROVIDER=inference
+SLM_INFERENCE_URL=http://127.0.0.1:8081
+SLM_MAX_CONCURRENCY=2
+SLM_ENABLED=true
+LLM_GATEWAY_PORT=3002
+LLM_GATEWAY_URL=http://127.0.0.1:3002
+LLM_GATEWAY_SERVICE_TOKEN=replace-with-random-service-token
+```
+
+> **Privacy Note:** Public Hugging Face Spaces (`SLM_PROVIDER=hf_space`) are for demos with synthetic data only and are refused when `NODE_ENV=production`. Real resident data must use the self-hosted `slm-inference` service.
+
+### 2. Start Redis & SLM Inference via Docker
+
+```bash
+docker compose up -d redis slm-inference
+
+# Wait for model load, then verify health:
+curl http://127.0.0.1:8081/health
+```
+
+*(First startup downloads `Falconsai/medical_summarization` into the `caredose_hf_cache` Docker volume.)*
+
+### 3. Build Shared Packages & Start Services
+
+```bash
+pnpm --filter @caredose/shared --filter @caredose/ui build
+
+# Run each in its own terminal (or via `pnpm dev`):
+pnpm --filter @caredose/llm-gateway dev
+pnpm --filter @caredose/api dev
+pnpm --filter @caredose/worker dev
+pnpm --filter @caredose/web dev
+```
+
+### Optional: Run `services/slm-inference` Locally Without Docker
+
+```bash
+cd services/slm-inference
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app:app --host 127.0.0.1 --port 8081
+```
+
+---
+
+## Verification & Testing Commands
+
+```bash
+# Typecheck all packages and apps
+pnpm typecheck
+
+# Build all packages and apps
+pnpm build
+
+# Run all Jest unit & integration tests (shared, ui, llm-gateway, api, worker, integration)
+pnpm test
+
+# Run Python SLM service tests (offline, model mocked)
+services/slm-inference/.venv/bin/pytest services/slm-inference/tests/test_app.py
+
+# Run Playwright E2E + @axe-core/playwright accessibility tests (with web server running)
+pnpm exec playwright install chromium
+pnpm test:e2e
+
+# Format check
+pnpm format:check
+```
+
+---
+
+## Documentation
+
+- [Project Summary](PROJECT_SUMMARY.md)
+- [Phase 1 Architecture](docs/architecture-phase-1.md)
+- [SLM Handover Integration & Phase 2 Checklist](docs/slm-integration.md)
+- [Stitch UI Audit](docs/stitch-ui-audit.md)
+- [i18n Native Review Tracker](docs/i18n-review.md)

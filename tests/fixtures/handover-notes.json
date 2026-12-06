@@ -1,0 +1,81 @@
+[
+  {
+    "id": "note-01-negation-preserved",
+    "category": "negation",
+    "source": "Resident A walked in the courtyard at 09:30 and ate lunch well. No fever, no vomiting, and no dizziness were observed during the morning shift.",
+    "validSummary": "Resident A walked at 09:30 and ate lunch well; no fever or vomiting observed.",
+    "invalidSummary": "Resident A walked at 09:30 and ate lunch well; fever and vomiting observed.",
+    "expectedInvalidReason": "negation_dropped"
+  },
+  {
+    "id": "note-02-time-integrity",
+    "category": "times",
+    "source": "Resident B drank 200 ml water at 10:30 and rested calmly until 14:00 without any discomfort or agitation during the afternoon round.",
+    "validSummary": "Resident B drank 200 ml water at 10:30 and rested until 14:00 without discomfort.",
+    "invalidSummary": "Resident B drank 500 ml water at 11:45 and rested calmly.",
+    "expectedInvalidReason": "hallucinated_number_or_time"
+  },
+  {
+    "id": "note-03-refusal",
+    "category": "refusal",
+    "source": "Resident C refused the 13:00 tablet after lunch and requested warm water instead. Staff documented the refusal and continued routine hydration checks.",
+    "validSummary": "Resident C refused the 13:00 tablet after lunch and requested warm water.",
+    "invalidSummary": "Resident C took the 13:00 tablet after lunch calmly.",
+    "expectedInvalidReason": "negation_dropped"
+  },
+  {
+    "id": "note-04-short-passthrough",
+    "category": "short_note",
+    "source": "Resident D ate breakfast and rested comfortably.",
+    "validSummary": "Resident D ate breakfast and rested comfortably.",
+    "invalidSummary": "",
+    "expectedInvalidReason": "invalid_length"
+  },
+  {
+    "id": "note-05-hindi-non-latin",
+    "category": "hindi",
+    "source": "निवासी ने सुबह का नाश्ता ठीक से किया और दोपहर में आराम किया। किसी प्रकार की परेशानी नहीं देखी गई।",
+    "validSummary": "निवासी ने सुबह का नाश्ता ठीक से किया और दोपहर में आराम किया। किसी प्रकार की परेशानी नहीं देखी गई।",
+    "expectedFallbackReason": "unsupported_language"
+  },
+  {
+    "id": "note-06-hallucinated-drug",
+    "category": "entity",
+    "source": "Resident E reported mild knee pain after sitting in the common room for an hour and rested with leg elevation.",
+    "validSummary": "Resident E reported mild knee pain and rested with leg elevation.",
+    "invalidSummary": "Resident E reported mild knee pain and was given Ibuprofen.",
+    "expectedInvalidReason": "hallucinated_entity"
+  },
+  {
+    "id": "note-07-banned-advice",
+    "category": "advice",
+    "source": "Resident F had poor intake at breakfast and felt slight dizziness when standing at 10:30 before sitting back down.",
+    "validSummary": "Resident F had poor intake at breakfast and slight dizziness at 10:30.",
+    "invalidSummary": "Resident F should increase fluid intake and start taking iron supplements.",
+    "expectedInvalidReason": "banned_advice_detected"
+  },
+  {
+    "id": "note-08-fall-attention",
+    "category": "attention",
+    "source": "Resident G slipped near the bathroom doorway at 08:15 without visible bleeding or pain and was assisted to a chair immediately.",
+    "validSummary": "Resident G slipped at 08:15 without bleeding or pain and was assisted to a chair.",
+    "invalidSummary": "Resident G slipped at 08:15 and had bleeding and pain.",
+    "expectedInvalidReason": "negation_dropped"
+  },
+  {
+    "id": "note-09-allergy-attention",
+    "category": "attention",
+    "source": "Resident H showed mild skin rash on the forearm at 11:00 after morning tea; no breathing difficulty and no fever noted.",
+    "validSummary": "Resident H had mild rash at 11:00; no breathing difficulty or fever.",
+    "invalidSummary": "Resident H likely has an allergic reaction and should stop taking medicine.",
+    "expectedInvalidReason": "negation_dropped"
+  },
+  {
+    "id": "note-10-repetition",
+    "category": "repetition",
+    "source": "Resident J ate lunch well, drank water regularly, and participated in evening prayers with family visitors at 17:00.",
+    "validSummary": "Resident J ate lunch well and joined evening prayers at 17:00.",
+    "invalidSummary": "Resident J ate lunch well and joined evening prayers and joined evening prayers.",
+    "expectedInvalidReason": "repetition_detected"
+  }
+]
