@@ -1,0 +1,163 @@
+import { ConflictException, ForbiddenException } from '@nestjs/common';
+import type { AuthContext } from '../auth/auth-context';
+import { AuditService } from '../audit/audit.service';
+import { GatewayClient } from './gateway-client';
+import { InMemoryHandoverRepository } from './handover.repository';
+import { HandoverService } from './handover.service';
+
+describe('HandoverService (RBAC, Tenant Isolation, Versioning & Family Gating)', () => {
+  let repo: InMemoryHandoverRepository;
+  let audit: AuditService;
+  let gateway: GatewayClient;
+  let service: HandoverService;
+
+  const orgANurse: AuthContext = {
+    userId: 'nurse-a1',
+    role: 'nurse_caregiver',
+    organizationId: 'org-ananda-blr',
+  };
+  const orgBNurse: AuthContext = {
+    userId: 'nurse-b1',
+    role: 'nurse_caregiver',
+    organizationId: 'org-seva-mys',
+  };
+  const orgAAdmin: AuthContext = {
+    userId: 'admin-a1',
+    role: 'org_admin',
+    organizationId: 'org-ananda-blr',
+  };
+  const superAdmin: AuthContext = {
+    userId: 'super-1',
+    role: 'super_admin',
+    organizationId: 'platform',
+  };
+  const orgAFamily: AuthContext = {
+    userId: 'fam-a1',
+    role: 'patient_family',
+    organizationId: 'org-ananda-blr',
+    consentedResidentIds: ['res-a'],
+  };
+
+  beforeEach(() => {
+    repo = new InMemoryHandoverRepository();
+    audit = new AuditService();
+    gateway = {
+      summarizeOne: jest.fn(async (_orgId: string, text: string) => ({
+        summary: text.slice(0, 40),
+        validated: true,
+        model: 'Falconsai/medical_summarization',
+        sourceHash: 'hash-1',
+        generatedAt: new Date().toISOString(),
+      })),
+      summarizeHandover: jest.fn(
+        async (_orgId: string, entries: Array<{ residentId: string; observationText: string }>) =>
+          entries.map((e) => ({
+            residentId: e.residentId,
+            summary: e.observationText.slice(0, 40),
+            validated: true,
+            model: 'Falconsai/medical_summarization',
+            sourceHash: `hash-${e.residentId}`,
+            generatedAt: new Date().toISOString(),
+          })),
+      ),
+      getHealth: jest.fn(async () => ({
+        status: 'ok',
+        circuitState: 'closed',
+        requestCount: 1,
+        fallbackRate: 0,
+        p50LatencyMs: 10,
+        p95LatencyMs: 20,
+      })),
+    } as unknown as GatewayClient;
+
+    service = new HandoverService(repo, gateway, audit);
+  });
+
+  it('enforces tenant isolation across two organizations', async () => {
+    const draftA = await service.generateDraft(orgANurse, {
+      shiftWindow: 'morning_afternoon',
+      shiftDate: '2026-12-06',
+    });
+
+    const listB = await service.listDrafts(orgBNurse);
+    expect(listB).toHaveLength(0);
+
+    await expect(service.getDraftById(orgBNurse, draftA.id)).rejects.toThrow();
+  });
+
+  it('marks older drafts superseded on regeneration for the same window', async () => {
+    const first = await service.generateDraft(orgANurse, {
+      shiftWindow: 'morning_afternoon',
+      shiftDate: '2026-12-06',
+    });
+    const second = await service.generateDraft(orgANurse, {
+      shiftWindow: 'morning_afternoon',
+      shiftDate: '2026-12-06',
+    });
+
+    const refreshedFirst = await service.getDraftById(orgANurse, first.id);
+    expect(refreshedFirst.status).toBe('superseded');
+    expect(second.status).toBe('draft');
+  });
+
+  it('preserves append-only versions and originalAiSummary on human edit and enforces state machine', async () => {
+    const draft = await service.generateDraft(orgANurse, {
+      shiftWindow: 'morning_afternoon',
+      shiftDate: '2026-12-06',
+    });
+
+    await expect(service.acknowledgeDraft(orgANurse, draft.id)).rejects.toThrow(ConflictException);
+
+    const reviewed = await service.reviewDraft(orgANurse, draft.id, {
+      entries: [
+        {
+          residentId: 'res-a',
+          observationSummary: 'Edited by nurse: walked at 09:30, refused 13:00 tablet.',
+          familyVisibleText: 'Resident A had a calm morning and walked in the courtyard.',
+        },
+      ],
+    });
+
+    expect(reviewed.status).toBe('reviewed');
+    expect(reviewed.versions).toHaveLength(2);
+    const editedEntry = reviewed.entries.find((e) => e.residentId === 'res-a')!;
+    expect(editedEntry.humanEdited).toBe(true);
+    expect(editedEntry.originalAiSummary).toBeDefined();
+
+    const acknowledged = await service.acknowledgeDraft(orgANurse, draft.id);
+    expect(acknowledged.status).toBe('acknowledged');
+  });
+
+  it('enforces role guards for super_admin, org_admin, and patient_family', async () => {
+    const draft = await service.generateDraft(orgANurse, {
+      shiftWindow: 'morning_afternoon',
+      shiftDate: '2026-12-06',
+    });
+    await service.reviewDraft(orgANurse, draft.id, {
+      entries: [{ residentId: 'res-a', familyVisibleText: 'Approved family update.' }],
+    });
+
+    // super_admin cannot read note text
+    await expect(service.listDrafts(superAdmin)).rejects.toThrow(ForbiddenException);
+    const platformStats = await service.getPlatformOverview(superAdmin);
+    expect(platformStats.totalHandoverDrafts).toBe(1);
+
+    // family sees nothing when org familyVisibleUpdates is OFF (default)
+    expect(await service.listDrafts(orgAFamily)).toEqual([]);
+
+    // org_admin enables familyVisibleUpdates -> family sees only consented resident's approved text, no keywords
+    await service.updateOrgSettings(orgAAdmin, { familyVisibleUpdates: true });
+    const draft2 = await service.generateDraft(orgANurse, {
+      shiftWindow: 'afternoon_night',
+      shiftDate: '2026-12-06',
+    });
+    await service.reviewDraft(orgANurse, draft2.id, {
+      entries: [{ residentId: 'res-a', familyVisibleText: 'Approved family update 2.' }],
+    });
+    const familyList = await service.listDrafts(orgAFamily);
+    expect(familyList).toHaveLength(1);
+    expect(familyList[0].entries).toHaveLength(1);
+    expect(familyList[0].entries[0].attentionKeywords).toEqual([]);
+    expect(familyList[0].entries[0].familyVisibleText).toBe('Approved family update 2.');
+  });
+});
