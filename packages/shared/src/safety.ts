@@ -12,3 +12,19 @@ export const PRODUCT_SAFETY_BOUNDARIES = {
   informationalNoticeDefault:
     'Informational summary only — not medical advice. Contact your care team for clinical questions.',
 } as const;
+
+export const SLM_SAFETY_BOUNDARIES = {
+  purpose: 'Shorten staff-written observation notes only; never generate clinical advice.',
+  modelId: 'Falconsai/medical_summarization',
+  supportedLanguage: 'en',
+  minWordsForSummarization: 30,
+  maxInputChars: 8000,
+  uiLabel: 'AI-generated summary',
+  fallbackLabel: 'Original note (summary unavailable)',
+} as const;
+
+export const BANNED_ADVICE_PATTERN =
+  /\b(should|recommend\w*|advis\w*|prescrib\w*|diagnos\w*|increase|decrease|stop taking|start taking|dose of|likely has|suffering from)\b/i;
+
+export const NEGATION_WORDS_PATTERN =
+  /\b(no|not|never|denied|refused|unable|without)\b/i;

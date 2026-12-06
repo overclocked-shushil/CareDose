@@ -6,8 +6,11 @@ import {
   MEDICATION_STATUS_VALUES,
   SUPPORTED_LOCALES,
   USER_ROLES,
+  canTransitionHandoverStatus,
+  findAttentionTerms,
   formatOrganizationDate,
   formatOrganizationTime,
+  groupMedicationEventsByStatus,
   isSupportedLocale,
 } from './index';
 
@@ -58,5 +61,45 @@ describe('@caredose/shared', () => {
     expect(istTime).toContain('8:00');
     expect(utcTime).toContain('2:30');
     expect(formatOrganizationDate(sampleUtc, 'en', 'Asia/Kolkata')).toContain('2026');
+  });
+
+  it('matches attention terms neutrally without severity ratings', () => {
+    const terms = findAttentionTerms(
+      'Resident A had a fall near the bed, mild pain, fever, and refused dinner with poor intake.',
+    );
+    expect(terms).toEqual(
+      expect.arrayContaining(['falls', 'pain', 'fever/temperature', 'refused', 'poor intake']),
+    );
+    expect(findAttentionTerms('Slept comfortably all night.')).toEqual([]);
+  });
+
+  it('groups medication events by all 8 canonical statuses', () => {
+    const grouped = groupMedicationEventsByStatus([
+      {
+        id: '1',
+        medicationName: 'Metformin',
+        doseLabel: '500mg',
+        scheduledAt: '08:00 IST',
+        status: 'administered',
+      },
+      {
+        id: '2',
+        medicationName: 'Amlodipine',
+        doseLabel: '5mg',
+        scheduledAt: '13:00 IST',
+        status: 'refused',
+      },
+    ]);
+    expect(grouped.administered).toHaveLength(1);
+    expect(grouped.refused).toHaveLength(1);
+    expect(grouped.overdue).toHaveLength(0);
+  });
+
+  it('enforces strict handover state machine transitions and rejects illegal ones', () => {
+    expect(canTransitionHandoverStatus('draft', 'reviewed')).toBe(true);
+    expect(canTransitionHandoverStatus('draft', 'acknowledged')).toBe(false);
+    expect(canTransitionHandoverStatus('reviewed', 'acknowledged')).toBe(true);
+    expect(canTransitionHandoverStatus('acknowledged', 'draft')).toBe(false);
+    expect(canTransitionHandoverStatus('superseded', 'reviewed')).toBe(false);
   });
 });

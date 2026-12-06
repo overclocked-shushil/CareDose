@@ -32,19 +32,25 @@ export const PORTAL_NAVIGATION: Record<Exclude<UserRole, never>, readonly Portal
     {
       id: 'mar-log',
       translationKey: 'nav.nurse.marLog',
-      href: '/nurse',
+      href: '/shells/nurse',
       iconName: 'ClipboardCheck',
+    },
+    {
+      id: 'handover',
+      translationKey: 'nav.nurse.handover',
+      href: '/shells/nurse/handover',
+      iconName: 'FileText',
     },
     {
       id: 'residents',
       translationKey: 'nav.nurse.residents',
-      href: '/nurse/residents',
+      href: '/shells/nurse/residents',
       iconName: 'Users',
     },
     {
       id: 'alerts',
       translationKey: 'nav.nurse.alerts',
-      href: '/nurse/alerts',
+      href: '/shells/nurse/alerts',
       iconName: 'Bell',
     },
   ],
