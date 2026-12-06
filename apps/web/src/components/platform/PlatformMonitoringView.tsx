@@ -24,6 +24,7 @@ import type {
   PlatformServiceStatus,
 } from '@/components/shared/workspace-data';
 import { Activity, Bell, Clock, Cpu, Eye, RefreshCw, Search, Server } from 'lucide-react';
+import { PlatformSlmMonitoringCard } from '@/components/platform/PlatformSlmSection';
 
 function getServiceBadgeVariant(
   status: PlatformServiceStatus,
@@ -344,6 +345,7 @@ export function PlatformMonitoringView() {
                 </Card>
               ))}
             </div>
+            <PlatformSlmMonitoringCard />
             {jobQueueSection}
             {notificationSection}
           </div>
@@ -395,6 +397,7 @@ export function PlatformMonitoringView() {
                 </Card>
               ))}
             </div>
+            <PlatformSlmMonitoringCard />
             {jobQueueSection}
             {notificationSection}
           </div>
@@ -475,6 +478,8 @@ export function PlatformMonitoringView() {
                 </div>
               </CardContent>
             </Card>
+
+            <PlatformSlmMonitoringCard />
 
             <div className="grid grid-cols-12 gap-6 items-start">
               <div className="col-span-12 xl:col-span-8 min-w-0">{jobQueueSection}</div>

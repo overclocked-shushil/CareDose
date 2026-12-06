@@ -11,6 +11,7 @@ import {
 import { Link } from '@/i18n/routing';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import type { OrgWorkspaceState } from '@/components/shared/useOrgWorkspace';
+import { OrgHandoverSection } from '@/components/org/OrgHandoverSection';
 import { Search } from 'lucide-react';
 
 export function OrgTabletView({ state }: { state: OrgWorkspaceState }) {
@@ -98,6 +99,8 @@ export function OrgTabletView({ state }: { state: OrgWorkspaceState }) {
           </CardContent>
         </Card>
       </div>
+
+      <OrgHandoverSection />
     </div>
   );
 }

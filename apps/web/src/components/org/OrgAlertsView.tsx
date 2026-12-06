@@ -5,6 +5,7 @@ import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
 import type { OrgAlertCategory, OrgAlertItem } from '@/components/shared/workspace-data';
 import { Bell, Clock, Info } from 'lucide-react';
+import { useHandoverStore } from '@/components/shared/handover-store';
 
 const ALERT_FILTERS: readonly ('all' | OrgAlertCategory)[] = [
   'all',
@@ -67,6 +68,20 @@ function OrgAlertCard({ alert }: { alert: OrgAlertItem }) {
 
 export function OrgAlertsView() {
   const state = useOrgWorkspace();
+  const { alerts: handoverAlerts } = useHandoverStore();
+
+  const handoverAlertItems: OrgAlertItem[] = handoverAlerts.map((a) => ({
+    id: a.id,
+    title: a.type === 'generation_failed' ? 'SLM Handover Generation Fallback' : 'Unacknowledged Handover (>30m)',
+    category: a.type === 'generation_failed' ? 'Overdue Round' : 'Unassigned Shift',
+    targetReference: 'Shift Handover',
+    detail: a.message,
+    severity: 'warning',
+    status: 'Follow-up Required',
+    timestamp: a.createdAt,
+  }));
+
+  const combinedAlerts = [...handoverAlertItems, ...state.filteredAlerts];
 
   const summaryCards = [
     { label: 'Total Open Alerts', value: state.orgAlerts.length, color: 'text-primary' },
@@ -129,7 +144,7 @@ export function OrgAlertsView() {
           </div>
           <AlertFilterBar mobile />
           <div className="space-y-3">
-            {state.filteredAlerts.map((alert) => (
+            {combinedAlerts.map((alert) => (
               <OrgAlertCard key={alert.id} alert={alert} />
             ))}
           </div>
@@ -151,7 +166,7 @@ export function OrgAlertsView() {
           </div>
           <AlertFilterBar />
           <div className="grid grid-cols-2 gap-4">
-            {state.filteredAlerts.map((alert) => (
+            {combinedAlerts.map((alert) => (
               <OrgAlertCard key={alert.id} alert={alert} />
             ))}
           </div>
@@ -183,7 +198,7 @@ export function OrgAlertsView() {
               <AlertFilterBar />
             </CardHeader>
             <CardContent className="space-y-3">
-              {state.filteredAlerts.map((alert) => (
+              {combinedAlerts.map((alert) => (
                 <OrgAlertCard key={alert.id} alert={alert} />
               ))}
             </CardContent>

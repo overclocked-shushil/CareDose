@@ -1,0 +1,421 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  ErrorState,
+  InformationalNotice,
+  LoadingState,
+  Textarea,
+} from '@caredose/ui';
+import {
+  SHIFT_WINDOW_VALUES,
+  formatOrganizationDateTime,
+  type HandoverEntry,
+  type Locale,
+  type ShiftWindow,
+} from '@caredose/shared';
+import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
+import { handoverStore, useHandoverStore } from '@/components/shared/handover-store';
+import { CheckCircle2, ChevronDown, ChevronUp, Edit3, Printer, Sparkles } from 'lucide-react';
+
+export function NurseHandoverView() {
+  const t = useTranslations('handover');
+  const locale = useLocale() as Locale;
+  const searchParams = useSearchParams();
+  const slmDownParam = searchParams.get('slmDown') === '1';
+
+  const { drafts } = useHandoverStore();
+  const [selectedShift, setSelectedShift] = useState<ShiftWindow>('morning_afternoon');
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [expandedOriginals, setExpandedOriginals] = useState<Record<string, boolean>>({});
+  const [editingEntry, setEditingEntry] = useState<HandoverEntry | null>(null);
+  const [editText, setEditText] = useState('');
+  const [confirmMode, setConfirmMode] = useState<'review' | 'acknowledge' | null>(null);
+
+  const activeDraft = drafts[0] ?? null;
+  const previousDrafts = drafts.slice(1);
+
+  const residentsWithAiSummary = useMemo(() => {
+    if (!activeDraft) return [];
+    return activeDraft.entries.filter((e) => Boolean(e.observationSummary && e.aiMeta?.validated));
+  }, [activeDraft]);
+
+  const allOriginalsExpanded = useMemo(() => {
+    if (!activeDraft) return false;
+    return residentsWithAiSummary.every((e) => Boolean(expandedOriginals[e.residentId]));
+  }, [activeDraft, residentsWithAiSummary, expandedOriginals]);
+
+  const hasFallbackEntry = useMemo(() => {
+    if (!activeDraft) return false;
+    return activeDraft.entries.some(
+      (e) => Boolean(e.originalObservations) && e.aiMeta?.validated === false,
+    );
+  }, [activeDraft]);
+
+  const handleGenerate = () => {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      handoverStore.generateDraft(selectedShift, { slmDown: slmDownParam });
+      setExpandedOriginals({});
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Generation failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleOriginal = (residentId: string) => {
+    setExpandedOriginals((prev) => ({ ...prev, [residentId]: !prev[residentId] }));
+  };
+
+  const openEdit = (entry: HandoverEntry) => {
+    setEditingEntry(entry);
+    setEditText(entry.observationSummary ?? entry.originalObservations ?? '');
+  };
+
+  const handleSaveEdit = () => {
+    if (!activeDraft || !editingEntry) return;
+    handoverStore.editEntry(activeDraft.id, editingEntry.residentId, editText);
+    setEditingEntry(null);
+  };
+
+  const handleConfirmAction = () => {
+    if (!activeDraft) return;
+    if (confirmMode === 'review') {
+      handoverStore.reviewDraft(activeDraft.id);
+    } else if (confirmMode === 'acknowledge') {
+      handoverStore.acknowledgeDraft(activeDraft.id);
+    }
+    setConfirmMode(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+        <div>
+          <h2 className="text-xl font-bold font-heading text-on-surface">{t('title')}</h2>
+          <p className="text-sm text-on-surface-variant">{t('subtitle')}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Shift window"
+            value={selectedShift}
+            onChange={(e) => setSelectedShift(e.target.value as ShiftWindow)}
+            className="min-h-[48px] px-3 rounded-md border border-outline bg-surface text-sm text-on-surface"
+          >
+            {SHIFT_WINDOW_VALUES.map((win) => (
+              <option key={win} value={win}>
+                {win.replace('_', ' -> ')}
+              </option>
+            ))}
+          </select>
+          <Button
+            variant="primary"
+            data-testid="generate-handover-btn"
+            onClick={handleGenerate}
+            leadingIcon={<Sparkles className="w-4 h-4" />}
+          >
+            {t('generateNow')}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => window.print()}
+            leadingIcon={<Printer className="w-4 h-4" />}
+          >
+            {t('printSheet')}
+          </Button>
+        </div>
+      </div>
+
+      {errorMsg && (
+        <ErrorState
+          title="Unable to generate handover"
+          description={errorMsg}
+          action={
+            <Button variant="outline" onClick={handleGenerate}>
+              Retry
+            </Button>
+          }
+        />
+      )}
+
+      {loading && <LoadingState label="Preparing shift handover draft..." />}
+
+      {!loading && hasFallbackEntry && (
+        <div data-testid="slm-unavailable-notice">
+          <InformationalNotice
+            title={t('fallbackBadge')}
+            description={t('slmUnavailableNotice')}
+          />
+        </div>
+      )}
+
+      {!loading && !activeDraft && (
+        <EmptyState
+          title={t('emptyTitle')}
+          description={t('emptyDescription')}
+          action={
+            <Button variant="primary" onClick={handleGenerate}>
+              {t('generateNow')}
+            </Button>
+          }
+        />
+      )}
+
+      {!loading && activeDraft && (
+        <div className="space-y-4 print-handover-sheet">
+          <Card variant="tonal">
+            <CardContent className="pt-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Badge variant="primary" data-testid="handover-status-badge">
+                    {activeDraft.status}
+                  </Badge>
+                  <span className="text-sm font-mono text-on-surface-variant">
+                    {activeDraft.shiftDate} · {activeDraft.shiftWindow}
+                  </span>
+                </div>
+                <p className="text-xs text-on-surface-variant">
+                  Generated {formatOrganizationDateTime(activeDraft.createdAt, locale)}
+                  {activeDraft.reviewedBy ? ` · Reviewed by ${activeDraft.reviewedBy}` : ''}
+                  {activeDraft.acknowledgedBy
+                    ? ` · Acknowledged by ${activeDraft.acknowledgedBy}`
+                    : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 no-print">
+                <Button
+                  variant="primary"
+                  data-testid="mark-reviewed-btn"
+                  disabled={activeDraft.status !== 'draft' || !allOriginalsExpanded}
+                  onClick={() => setConfirmMode('review')}
+                  leadingIcon={<CheckCircle2 className="w-4 h-4" />}
+                >
+                  {t('markReviewed')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  data-testid="acknowledge-btn"
+                  disabled={activeDraft.status !== 'reviewed'}
+                  onClick={() => setConfirmMode('acknowledge')}
+                >
+                  {t('acknowledge')}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {activeDraft.status === 'draft' && !allOriginalsExpanded && (
+            <p className="text-xs text-on-surface-variant no-print">{t('expandAllHint')}</p>
+          )}
+
+          <div className="grid grid-cols-1 gap-4">
+            {activeDraft.entries.map((entry) => {
+              const isExpanded = Boolean(expandedOriginals[entry.residentId]);
+              const isFallback =
+                Boolean(entry.originalObservations) && entry.aiMeta?.validated === false;
+
+              return (
+                <Card key={entry.residentId} data-testid={`handover-card-${entry.residentId}`}>
+                  <CardHeader>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <CardTitle className="text-base">
+                        {entry.residentDisplayName} · {entry.bed}
+                      </CardTitle>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {entry.observationSummary && (
+                          <Badge variant={isFallback ? 'warning' : 'neutral'}>
+                            {isFallback ? t('fallbackBadge') : t('aiSummaryBadge')}
+                          </Badge>
+                        )}
+                        {entry.humanEdited && (
+                          <Badge variant="primary">{t('humanEditedBadge')}</Badge>
+                        )}
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <p className="text-xs font-medium text-on-surface-variant mb-2">
+                        {t('medicationEvents')}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {entry.medicationEvents.map((ev) => (
+                          <div
+                            key={ev.id}
+                            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-surface-container-low border border-outline-variant text-xs"
+                          >
+                            <span className="font-medium text-on-surface">
+                              {ev.medicationName} ({ev.doseLabel}) · {ev.scheduledAt}
+                            </span>
+                            <LocalizedStatusBadge status={ev.status} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {entry.originalObservations === null ? (
+                      <p className="text-sm text-on-surface-variant italic">
+                        {t('noObservations')}
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="p-3 rounded-md bg-surface-container-low border border-outline-variant">
+                          <p className="text-sm text-on-surface">{entry.observationSummary}</p>
+                        </div>
+
+                        {entry.attentionKeywords.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-medium text-on-surface-variant">
+                              {t('keywordsLabel')}:
+                            </span>
+                            {entry.attentionKeywords.map((kw) => (
+                              <span
+                                key={kw}
+                                className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface text-xs border border-outline-variant"
+                              >
+                                {kw}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2 no-print">
+                          <Button
+                            variant="outline"
+                            data-testid={`toggle-original-${entry.residentId}`}
+                            onClick={() => toggleOriginal(entry.residentId)}
+                            leadingIcon={
+                              isExpanded ? (
+                                <ChevronUp className="w-4 h-4" />
+                              ) : (
+                                <ChevronDown className="w-4 h-4" />
+                              )
+                            }
+                          >
+                            {isExpanded ? t('hideOriginal') : t('showOriginal')}
+                          </Button>
+                          {activeDraft.status === 'draft' && (
+                            <Button
+                              variant="outline"
+                              data-testid={`edit-entry-${entry.residentId}`}
+                              onClick={() => openEdit(entry)}
+                              leadingIcon={<Edit3 className="w-4 h-4" />}
+                            >
+                              {t('editSummary')}
+                            </Button>
+                          )}
+                        </div>
+
+                        {isExpanded && (
+                          <div
+                            data-testid={`original-note-${entry.residentId}`}
+                            className="p-3 rounded-md bg-surface border border-outline-variant text-sm text-on-surface-variant"
+                          >
+                            <p className="text-xs font-semibold text-on-surface mb-1">
+                              {t('originalNoteTitle')}
+                            </p>
+                            <p>{entry.originalObservations}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {previousDrafts.length > 0 && (
+        <div className="space-y-3 no-print">
+          <h3 className="text-base font-semibold font-heading text-on-surface">
+            {t('previousDrafts')}
+          </h3>
+          <div className="space-y-2">
+            {previousDrafts.map((prev) => (
+              <Card key={prev.id} variant="tonal">
+                <CardContent className="py-3 flex items-center justify-between gap-3 text-sm">
+                  <span className="font-mono text-on-surface">
+                    {prev.shiftDate} · {prev.shiftWindow}
+                  </span>
+                  <Badge variant="neutral">{prev.status}</Badge>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <Dialog open={Boolean(editingEntry)} onOpenChange={(open) => !open && setEditingEntry(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t('editSummary')} — {editingEntry?.residentDisplayName}
+            </DialogTitle>
+            <DialogDescription>
+              Edits create a new version and preserve the original AI-generated text.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={editText}
+            onChange={(e) => setEditText(e.target.value)}
+            rows={4}
+            aria-label="Edit handover summary"
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingEntry(null)}>
+              {t('cancel')}
+            </Button>
+            <Button variant="primary" onClick={handleSaveEdit}>
+              {t('saveEdit')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(confirmMode)} onOpenChange={(open) => !open && setConfirmMode(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {confirmMode === 'review' ? t('confirmReviewTitle') : t('confirmAckTitle')}
+            </DialogTitle>
+            <DialogDescription>
+              {confirmMode === 'review' ? t('confirmReviewDesc') : t('confirmAckDesc')}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmMode(null)}>
+              {t('cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              data-testid="confirm-handover-action"
+              onClick={handleConfirmAction}
+            >
+              {confirmMode === 'review' ? t('markReviewed') : t('acknowledge')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

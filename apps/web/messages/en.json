@@ -7,8 +7,6 @@
     "switchLanguage": "Switch language",
     "themeLight": "Light theme",
     "themeDark": "Dark theme",
-    "largePrint": "Large print",
-    "largePrintOn": "Large print active",
     "openMenu": "Open navigation menu",
     "closeMenu": "Close navigation menu",
     "organizationTimezoneLabel": "Organization timezone: Asia/Kolkata (IST)"
@@ -254,8 +252,8 @@
         "description": "Fluid mobile (390px), tablet (768px), and 12-column desktop (1280px, max 1360px) layouts across all five application shells."
       },
       "accessibility": {
-        "title": "11. Accessibility, large print & reduced motion",
-        "description": "Large-print scaling toggle, visible focus indicators, tabular numerals, and prefers-reduced-motion compliance."
+        "title": "11. Accessibility & reduced motion",
+        "description": "Visible focus indicators, >=48px touch targets, tabular numerals, and prefers-reduced-motion compliance."
       },
       "localization": {
         "title": "12. Localization & organization timezone formatting",
@@ -274,5 +272,42 @@
       "submitBtn": "Validate sample form",
       "validatedMsg": "Form validated locally with Zod (no data persisted in Phase 1)."
     }
+  },
+  "handover": {
+    "navLabel": "Handover",
+    "title": "Shift Handover",
+    "subtitle": "Operational shift handover drafts with AI-shortened observation notes.",
+    "generateNow": "Generate now",
+    "printSheet": "Print sheet",
+    "markReviewed": "Mark reviewed",
+    "acknowledge": "Acknowledge",
+    "aiSummaryBadge": "AI-generated summary",
+    "fallbackBadge": "Original note (summary unavailable)",
+    "humanEditedBadge": "Human edited",
+    "noObservations": "No observations recorded this shift",
+    "keywordsLabel": "Keywords for attention",
+    "showOriginal": "Show original note",
+    "hideOriginal": "Hide original note",
+    "originalNoteTitle": "Original staff note",
+    "editSummary": "Edit",
+    "saveEdit": "Save edit",
+    "cancel": "Cancel",
+    "expandAllHint": "Expand and inspect original notes for every resident with an AI summary before marking reviewed.",
+    "slmUnavailableNotice": "SLM summarization is currently unavailable. Showing original staff notes — handover workflow is not blocked.",
+    "emptyTitle": "No handover drafts yet",
+    "emptyDescription": "Select a shift window and click Generate now to prepare the handover draft.",
+    "confirmReviewTitle": "Confirm handover review",
+    "confirmReviewDesc": "Confirm you have inspected the original notes and approve this handover draft for the incoming shift.",
+    "confirmAckTitle": "Confirm handover acknowledgement",
+    "confirmAckDesc": "Acknowledge receipt of this shift handover as the incoming nurse.",
+    "previousDrafts": "Previous shift drafts",
+    "medicationEvents": "Medication events",
+    "orgSettingsTitle": "SLM Handover Settings",
+    "orgEnableSlm": "Enable SLM observation summaries",
+    "orgEnableFamily": "Enable family-visible shift updates (nurse-approved only)",
+    "orgHistoryTitle": "Shift Handover History",
+    "platformMonitoringTitle": "SLM Service & Circuit Breaker (Aggregate)",
+    "platformKillSwitchLabel": "Global SLM Kill Switch (slm.enabled)",
+    "familyApprovedHeading": "Approved Shift Care Update"
   }
 }

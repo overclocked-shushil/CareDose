@@ -7,8 +7,6 @@
     "switchLanguage": "भाषा बदलें",
     "themeLight": "लाइट थीम",
     "themeDark": "डार्क थीम",
-    "largePrint": "बड़ा फ़ॉन्ट",
-    "largePrintOn": "बड़ा फ़ॉन्ट सक्रिय",
     "openMenu": "नेविगेशन मेनू खोलें",
     "closeMenu": "नेविगेशन मेनू बंद करें",
     "organizationTimezoneLabel": "संस्था का समय क्षेत्र: Asia/Kolkata (IST)"
@@ -254,8 +252,8 @@
         "description": "मोबाइल (390px), टैबलेट (768px) और डेस्कटॉप (1280px) के लिए सभी पाँच लेआउट शेल।"
       },
       "accessibility": {
-        "title": "11. एक्सेसिबिलिटी, बड़ा फ़ॉन्ट और कम गति",
-        "description": "लार्ज-प्रिंट टॉगल, स्पष्ट फ़ोकस रिंग, टैबुलर अंक और prefers-reduced-motion समर्थन।"
+        "title": "11. एक्सेसिबिलिटी और कम गति",
+        "description": "स्पष्ट फ़ोकस रिंग, >=48px टच टारगेट, टैबुलर अंक और prefers-reduced-motion समर्थन।"
       },
       "localization": {
         "title": "12. स्थानीयकरण और संस्था समय-क्षेत्र प्रारूपण",
@@ -274,5 +272,42 @@
       "submitBtn": "नमूना फ़ॉर्म सत्यापित करें",
       "validatedMsg": "Zod के साथ स्थानीय रूप से सत्यापित (चरण 1 में डेटा सहेजा नहीं जाता)।"
     }
+  },
+  "handover": {
+    "navLabel": "हैंडओवर",
+    "title": "शिफ्ट हैंडओवर",
+    "subtitle": "एआई द्वारा संक्षिप्त किए गए अवलोकन नोट्स के साथ परिचालन शिफ्ट हैंडओवर ड्राफ्ट।",
+    "generateNow": "अभी जनरेट करें",
+    "printSheet": "शीट प्रिंट करें",
+    "markReviewed": "समीक्षित चिह्नित करें",
+    "acknowledge": "स्वीकार करें",
+    "aiSummaryBadge": "AI-generated summary",
+    "fallbackBadge": "Original note (summary unavailable)",
+    "humanEditedBadge": "मानव द्वारा संपादित",
+    "noObservations": "इस शिफ्ट में कोई अवलोकन दर्ज नहीं किया गया",
+    "keywordsLabel": "ध्यान देने योग्य मुख्य शब्द",
+    "showOriginal": "मूल नोट देखें",
+    "hideOriginal": "मूल नोट छिपाएं",
+    "originalNoteTitle": "मूल स्टाफ नोट",
+    "editSummary": "संपादित करें",
+    "saveEdit": "संपादन सहेजें",
+    "cancel": "रद्द करें",
+    "expandAllHint": "समीक्षित चिह्नित करने से पहले AI सारांश वाले प्रत्येक निवासी के मूल नोट खोलकर जांचें।",
+    "slmUnavailableNotice": "SLM सारांश सेवा अभी उपलब्ध नहीं है। मूल स्टाफ नोट दिखाए जा रहे हैं — हैंडओवर प्रक्रिया अवरुद्ध नहीं है।",
+    "emptyTitle": "अभी कोई हैंडओवर ड्राफ्ट नहीं है",
+    "emptyDescription": "हैंडओवर ड्राफ्ट तैयार करने के लिए शिफ्ट चुनें और अभी जनरेट करें पर क्लिक करें।",
+    "confirmReviewTitle": "हैंडओवर समीक्षा की पुष्टि करें",
+    "confirmReviewDesc": "पुष्टि करें कि आपने मूल नोट्स देख लिए हैं और अगली शिफ्ट के लिए इस ड्राफ्ट को स्वीकृत करते हैं।",
+    "confirmAckTitle": "हैंडओवर स्वीकृति की पुष्टि करें",
+    "confirmAckDesc": "आने वाली नर्स के रूप में इस शिफ्ट हैंडओवर की प्राप्ति स्वीकार करें।",
+    "previousDrafts": "पिछले शिफ्ट ड्राफ्ट",
+    "medicationEvents": "दवा रिकॉर्ड",
+    "orgSettingsTitle": "SLM हैंडओवर सेटिंग्स",
+    "orgEnableSlm": "SLM अवलोकन सारांश सक्षम करें",
+    "orgEnableFamily": "परिवार-दृश्यमान शिफ्ट अपडेट सक्षम करें (केवल नर्स-स्वीकृत)",
+    "orgHistoryTitle": "शिफ्ट हैंडओवर इतिहास",
+    "platformMonitoringTitle": "SLM सेवा और सर्किट ब्रेकर (समग्र)",
+    "platformKillSwitchLabel": "ग्लोबल SLM किल स्विच (slm.enabled)",
+    "familyApprovedHeading": "स्वीकृत शिफ्ट देखभाल अपडेट"
   }
 }

@@ -4,6 +4,7 @@ import { Card, CardContent, Input } from '@caredose/ui';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import type { OrgWorkspaceState } from '@/components/shared/useOrgWorkspace';
 import { Search } from 'lucide-react';
+import { OrgHandoverSection } from '@/components/org/OrgHandoverSection';
 
 export function OrgMobileView({ state }: { state: OrgWorkspaceState }) {
   return (
@@ -52,6 +53,8 @@ export function OrgMobileView({ state }: { state: OrgWorkspaceState }) {
           </CardContent>
         </Card>
       ))}
+
+      <OrgHandoverSection />
     </div>
   );
 }

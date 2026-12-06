@@ -20,6 +20,7 @@ import {
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { usePlatformWorkspace } from '@/components/shared/usePlatformWorkspace';
 import { Bell, CheckCircle, Globe, Info, Lock, Settings, ShieldAlert, Wrench } from 'lucide-react';
+import { PlatformSlmConfigCard } from '@/components/platform/PlatformSlmSection';
 
 export function PlatformConfigView() {
   const t = useTranslations('shells.platform.config');
@@ -509,6 +510,7 @@ export function PlatformConfigView() {
             {securityCard}
             {maintenanceCard}
             {localizationCard}
+            <PlatformSlmConfigCard />
           </div>
         )}
         tablet={() => (
@@ -522,6 +524,7 @@ export function PlatformConfigView() {
               {securityCard}
               {maintenanceCard}
               {localizationCard}
+              <PlatformSlmConfigCard />
             </div>
           </div>
         )}
@@ -534,6 +537,7 @@ export function PlatformConfigView() {
                 {generalCard}
                 {remindersCard}
                 {localizationCard}
+                <PlatformSlmConfigCard />
               </div>
               <div className="col-span-12 lg:col-span-6 space-y-6">
                 {notificationsCard}

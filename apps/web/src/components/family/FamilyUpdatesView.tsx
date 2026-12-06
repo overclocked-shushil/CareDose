@@ -20,6 +20,7 @@ import type {
   FamilyCareUpdateItem,
 } from '@/components/shared/workspace-data';
 import { Calendar, Eye, Search, UserCheck, X } from 'lucide-react';
+import { FamilyHandoverUpdatesSection } from '@/components/family/FamilyHandoverUpdatesSection';
 
 const UPDATE_CATEGORIES: readonly ('all' | FamilyCareUpdateCategory)[] = [
   'all',
@@ -252,6 +253,7 @@ export function FamilyUpdatesView() {
         mobile={() => (
           <div className="space-y-4">
             {pageHeader}
+            <FamilyHandoverUpdatesSection />
             <UpdatesFilterBar mobile />
             {feedList}
           </div>
@@ -259,6 +261,7 @@ export function FamilyUpdatesView() {
         tablet={() => (
           <div className="space-y-5">
             {pageHeader}
+            <FamilyHandoverUpdatesSection />
             <UpdatesFilterBar />
             {feedList}
           </div>
@@ -266,6 +269,7 @@ export function FamilyUpdatesView() {
         desktop={() => (
           <div className="space-y-6">
             {pageHeader}
+            <FamilyHandoverUpdatesSection />
             <UpdatesFilterBar />
             {feedList}
           </div>

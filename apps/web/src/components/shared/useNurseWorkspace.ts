@@ -14,7 +14,7 @@ import {
   type NurseResidentItem,
 } from './workspace-data';
 
-export type NurseSection = 'mar' | 'residents' | 'shift' | 'alerts';
+export type NurseSection = 'mar' | 'handover' | 'residents' | 'shift' | 'alerts';
 
 function useNurseWorkspaceState() {
   const [doses, setDoses] = useState<DoseItem[]>(NURSE_PLACEHOLDER_DOSES);

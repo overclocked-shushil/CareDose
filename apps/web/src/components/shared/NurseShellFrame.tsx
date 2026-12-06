@@ -13,6 +13,7 @@ import { useNurseWorkspace, type NurseSection } from '@/components/shared/useNur
 import { Bell, FileText, Home, Users } from 'lucide-react';
 
 function resolveActiveSection(pathname: string): NurseSection {
+  if (pathname.startsWith('/shells/nurse/handover')) return 'handover';
   if (pathname.startsWith('/shells/nurse/residents')) return 'residents';
   if (pathname.startsWith('/shells/nurse/shift')) return 'shift';
   if (pathname.startsWith('/shells/nurse/alerts')) return 'alerts';
@@ -21,6 +22,7 @@ function resolveActiveSection(pathname: string): NurseSection {
 
 const SECTION_TITLES: Record<NurseSection, string | null> = {
   mar: null, // uses t('heading')
+  handover: 'Shift Handover',
   residents: 'Residents',
   shift: 'Shift Overview',
   alerts: 'Alerts',
@@ -37,6 +39,7 @@ export function NurseShellFrame({ children }: { children: ReactNode }) {
 
   const desktopNavItems: NavItem[] = [
     { id: 'mar', label: 'MAR Schedule', icon: FileText, href: '/shells/nurse' },
+    { id: 'handover', label: 'Handover', icon: FileText, href: '/shells/nurse/handover' },
     { id: 'residents', label: 'Residents', icon: Users, href: '/shells/nurse/residents' },
     { id: 'shift', label: 'Shift Overview', icon: Home, href: '/shells/nurse/shift' },
     {
@@ -50,6 +53,7 @@ export function NurseShellFrame({ children }: { children: ReactNode }) {
 
   const mobileNavItems: NavItem[] = [
     { id: 'mar', label: 'MAR', icon: FileText, href: '/shells/nurse' },
+    { id: 'handover', label: 'Handover', icon: FileText, href: '/shells/nurse/handover' },
     { id: 'residents', label: 'Residents', icon: Users, href: '/shells/nurse/residents' },
     { id: 'shift', label: 'Shift', icon: Home, href: '/shells/nurse/shift' },
     {
