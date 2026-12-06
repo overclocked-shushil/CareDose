@@ -16,6 +16,30 @@ services:
       retries: 5
       start_period: 5s
 
+  # Self-hosted SLM inference service (Falconsai/medical_summarization).
+  # IMPORTANT: Public Hugging Face Spaces are for demos with synthetic data only.
+  # Real resident data MUST use this self-hosted service bound to loopback/private network.
+  slm-inference:
+    build:
+      context: ./services/slm-inference
+      dockerfile: Dockerfile
+    container_name: caredose-slm-inference
+    restart: unless-stopped
+    environment:
+      - SLM_MAX_CONCURRENCY=${SLM_MAX_CONCURRENCY:-2}
+    ports:
+      - '127.0.0.1:8081:8081'
+    volumes:
+      - caredose_hf_cache:/root/.cache/huggingface
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
 volumes:
   caredose_redis_data:
+    driver: local
+  caredose_hf_cache:
     driver: local

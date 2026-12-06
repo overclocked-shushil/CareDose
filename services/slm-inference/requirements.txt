@@ -1,0 +1,11 @@
+# CareDose SLM Inference Service (Python 3.11)
+# Model: Falconsai/medical_summarization (~60M params, English-only)
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.30.0,<1.0.0
+pydantic>=2.7.0,<3.0.0
+torch>=2.3.0,<3.0.0
+transformers>=4.44.0,<5.0.0
+sentencepiece>=0.2.0,<1.0.0
+protobuf>=4.25.0,<6.0.0
+httpx>=0.27.0,<1.0.0
+pytest>=8.0.0,<9.0.0
