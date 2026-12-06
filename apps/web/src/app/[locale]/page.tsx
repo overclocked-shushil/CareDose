@@ -4,7 +4,7 @@ import { Link } from '@/i18n/routing';
 import { SUPPORTED_LOCALES } from '@caredose/shared';
 import { Card, CardContent, InformationalNotice } from '@caredose/ui';
 import { LocaleSwitcher } from '@/components/locale-switcher';
-import { ThemeToggle, LargePrintToggle } from '@/components/appearance-controls';
+import { ThemeToggle } from '@/components/appearance-controls';
 import { ArrowRight, Building2, ShieldCheck, Stethoscope, Users } from 'lucide-react';
 
 export function generateStaticParams() {
@@ -64,7 +64,6 @@ function HomeContent() {
           <div className="flex items-center gap-2">
             <LocaleSwitcher />
             <ThemeToggle />
-            <LargePrintToggle />
           </div>
         </div>
       </header>

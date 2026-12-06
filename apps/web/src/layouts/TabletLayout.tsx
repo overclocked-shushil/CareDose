@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from '@/i18n/routing';
 import { LocaleSwitcher } from '@/components/locale-switcher';
-import { ThemeToggle, LargePrintToggle } from '@/components/appearance-controls';
+import { ThemeToggle } from '@/components/appearance-controls';
 import { Badge } from '@caredose/ui';
 import { ChevronLeft, Menu, X } from 'lucide-react';
 import type { NavItem } from './MobileLayout';
@@ -82,7 +82,6 @@ export function TabletLayout({
           {headerActions}
           <LocaleSwitcher />
           <ThemeToggle />
-          <LargePrintToggle />
         </div>
       </header>
 

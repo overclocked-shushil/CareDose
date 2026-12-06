@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/routing';
 import { LocaleSwitcher } from '@/components/locale-switcher';
-import { ThemeToggle, LargePrintToggle } from '@/components/appearance-controls';
+import { ThemeToggle } from '@/components/appearance-controls';
 import { Badge } from '@caredose/ui';
 import { ChevronLeft } from 'lucide-react';
 import type { NavItem } from './MobileLayout';
@@ -111,7 +111,7 @@ export function DesktopLayout({
         <div className="p-4 border-t border-outline-variant space-y-1.5">
           {footerPrimary && <p className="text-xs text-on-surface-variant">{footerPrimary}</p>}
           {footerSecondary && (
-            <p className="text-xs text-on-surface-variant opacity-75">{footerSecondary}</p>
+            <p className="text-xs text-on-surface-variant">{footerSecondary}</p>
           )}
           <Link
             href={backHref}
@@ -133,7 +133,6 @@ export function DesktopLayout({
             {headerActions}
             <LocaleSwitcher />
             <ThemeToggle />
-            <LargePrintToggle />
           </div>
         </header>
 

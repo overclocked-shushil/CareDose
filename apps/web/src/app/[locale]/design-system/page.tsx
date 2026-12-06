@@ -47,7 +47,7 @@ import {
   type Locale,
 } from '@caredose/shared';
 import { LocaleSwitcher } from '@/components/locale-switcher';
-import { ThemeToggle, LargePrintToggle } from '@/components/appearance-controls';
+import { ThemeToggle } from '@/components/appearance-controls';
 import { Bell, Settings, ChevronDown, Heart, Plus, Trash2, Edit, Search } from 'lucide-react';
 
 const LIGHT_COLORS = [
@@ -184,7 +184,6 @@ export default function DesignSystemPage() {
           <div className="flex items-center gap-2">
             <LocaleSwitcher />
             <ThemeToggle />
-            <LargePrintToggle />
           </div>
         </div>
       </div>

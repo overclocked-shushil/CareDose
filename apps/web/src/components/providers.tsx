@@ -10,8 +10,6 @@ interface AppearanceContextValue {
   theme: ThemeMode;
   setTheme: (next: ThemeMode) => void;
   toggleTheme: () => void;
-  largePrint: boolean;
-  toggleLargePrint: () => void;
 }
 
 const AppearanceContext = React.createContext<AppearanceContextValue | null>(null);
@@ -38,7 +36,6 @@ export function Providers({ children }: { children: React.ReactNode }): React.Re
   );
 
   const [theme, setTheme] = React.useState<ThemeMode>('light');
-  const [largePrint, setLargePrint] = React.useState(false);
 
   React.useEffect(() => {
     const root = document.documentElement;
@@ -49,24 +46,13 @@ export function Providers({ children }: { children: React.ReactNode }): React.Re
     }
   }, [theme]);
 
-  React.useEffect(() => {
-    const root = document.documentElement;
-    if (largePrint) {
-      root.classList.add('large-print-active');
-    } else {
-      root.classList.remove('large-print-active');
-    }
-  }, [largePrint]);
-
   const value = React.useMemo<AppearanceContextValue>(
     () => ({
       theme,
       setTheme,
       toggleTheme: () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light')),
-      largePrint,
-      toggleLargePrint: () => setLargePrint((prev) => !prev),
     }),
-    [theme, largePrint],
+    [theme],
   );
 
   return (
