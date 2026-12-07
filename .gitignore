@@ -30,3 +30,6 @@ npm-debug.log*
 pnpm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Supabase CLI temp state
+supabase/.temp/
