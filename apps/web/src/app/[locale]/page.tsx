@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { unstable_setRequestLocale } from 'next-intl/server';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
@@ -5,7 +6,7 @@ import { SUPPORTED_LOCALES } from '@caredose/shared';
 import { Card, CardContent, InformationalNotice } from '@caredose/ui';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeToggle } from '@/components/appearance-controls';
-import { ArrowRight, Building2, ShieldCheck, Stethoscope, Users } from 'lucide-react';
+import { Building2, ShieldCheck, Stethoscope, Users } from 'lucide-react';
 
 export function generateStaticParams() {
   return SUPPORTED_LOCALES.map((locale) => ({ locale }));
@@ -52,7 +53,7 @@ function HomeContent() {
         <div className="max-w-[1360px] mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <span
-              className="w-8 h-8 rounded-md bg-primary text-on-primary flex items-center justify-center font-heading font-bold text-sm"
+              className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-heading font-bold text-xs"
               aria-hidden
             >
               CD
@@ -68,15 +69,18 @@ function HomeContent() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 py-12 md:py-16 space-y-12">
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 py-10 md:py-14 space-y-12">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           <div className="lg:col-span-7 space-y-5">
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold font-heading text-on-surface leading-tight">
-              {t('title')}
-            </h1>
-            <p className="text-base sm:text-lg text-on-surface-variant max-w-2xl">
-              {t('subtitle')}
-            </p>
+            <div className="space-y-3">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold font-heading text-on-surface leading-tight">
+                {t('title')}
+              </h1>
+              <p className="text-base sm:text-lg text-on-surface-variant max-w-2xl">
+                {t('subtitle')}
+              </p>
+            </div>
+
             <InformationalNotice
               title={tCommon('safetyTitle')}
               description={tCommon('safetyBody')}
@@ -84,23 +88,16 @@ function HomeContent() {
           </div>
 
           <div className="lg:col-span-5">
-            <Card variant="elevated">
-              <CardContent className="p-6 sm:p-8 space-y-5">
-                <div className="space-y-2">
-                  <h2 className="text-2xl font-bold font-heading text-on-surface">
-                    {t('signInHeading')}
-                  </h2>
-                  <p className="text-sm text-on-surface-variant">{t('signInDescription')}</p>
-                </div>
-                <Link
-                  href="/shells/auth"
-                  className="inline-flex w-full items-center justify-center gap-2 min-h-[48px] px-6 rounded-md bg-primary text-on-primary font-semibold hover:bg-primary-container transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  <span>{t('signInAction')}</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden />
-                </Link>
-              </CardContent>
-            </Card>
+            <div className="w-full overflow-hidden rounded-2xl">
+              <Image
+                src="/images/hero-care-illustration.jpg"
+                alt={t('title')}
+                width={1200}
+                height={900}
+                priority
+                className="w-full h-auto object-cover"
+              />
+            </div>
           </div>
         </section>
 
