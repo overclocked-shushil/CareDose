@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AuditEvent, AuditEventType, UserRole } from '@caredose/shared';
 
 export interface AuditRepository {
@@ -33,7 +33,7 @@ export class InMemoryAuditRepository implements AuditRepository {
 export class AuditService {
   private readonly repo: AuditRepository;
 
-  constructor(repo?: AuditRepository) {
+  constructor(@Optional() @Inject(AUDIT_REPOSITORY) repo?: AuditRepository) {
     this.repo = repo ?? new InMemoryAuditRepository();
   }
 
