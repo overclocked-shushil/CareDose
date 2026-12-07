@@ -1,10 +1,21 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { CurrentAuth, SupabaseAuthGuard, type AuthContext } from './auth-context';
+import { LoginIdService, type LoginWithIdResult } from './login-id.service';
 
 @Controller('auth')
-@UseGuards(SupabaseAuthGuard)
 export class AuthController {
+  constructor(private readonly loginIdService: LoginIdService) {}
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  login(
+    @Body() body: { loginId?: string; password?: string },
+  ): Promise<LoginWithIdResult> {
+    return this.loginIdService.authenticateWithLoginId(body?.loginId, body?.password);
+  }
+
   @Get('me')
+  @UseGuards(SupabaseAuthGuard)
   me(@CurrentAuth() auth: AuthContext): AuthContext {
     return auth;
   }
