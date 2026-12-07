@@ -101,11 +101,29 @@
   "shells": {
     "auth": {
       "title": "Welcome to CareDose",
-      "subtitle": "Sign in to access your authorized care workspace.",
+      "subtitle": "Sign in with your assigned CareDose Login ID and password.",
+      "loginIdLabel": "Login ID",
+      "loginIdPlaceholder": "e.g. NUR-7K4M9P2X",
+      "loginIdHint": "Use the Login ID issued by your administrator (PAT, FAM, NUR, ADM, or SAD).",
+      "invalidLoginIdFormat": "Enter a valid Login ID (e.g. PAT-XXXXXXXX or NUR-XXXXXXXX).",
+      "invalidCredentials": "Invalid Login ID or password.",
+      "signInFailed": "Unable to sign in right now. Please try again.",
       "emailLabel": "Email address",
       "passwordLabel": "Password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "forgotPassword": "Forgot password?",
       "submit": "Sign in",
-      "authRoutingNote": "Your authorized role and organization workspace are assigned automatically upon sign-in."
+      "loadingWorkspace": "Loading your CareDose workspace...",
+      "authRoutingNote": "Your authorized role and organization workspace are assigned automatically upon sign-in.",
+      "forgotPasswordPage": {
+        "title": "Password Reset",
+        "subtitle": "CareDose accounts use administrator-issued Login IDs.",
+        "loginIdLabel": "Your Login ID (optional reference)",
+        "loginIdPlaceholder": "e.g. NUR-7K4M9P2X",
+        "adminResetNotice": "For security, password resets are handled by your Organization Admin (or Platform Super Admin for Organization Admins). Share your Login ID with your administrator to receive a new temporary password.",
+        "backToSignIn": "Back to sign in"
+      }
     },
     "patient": {
       "portalLabel": "Patient / Family Portal (Read-only)",

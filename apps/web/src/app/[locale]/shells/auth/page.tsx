@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { isValidLoginId, normalizeLoginId } from '@caredose/shared';
 import { Link, useRouter } from '@/i18n/routing';
 import {
   Button,
@@ -25,14 +26,7 @@ import {
   isRoleAllowedOnPath,
   isSafeRedirectPath,
 } from '@/lib/supabase/auth-context';
-import { AlertCircle, Eye, EyeOff, Lock, Mail } from 'lucide-react';
-
-const authSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-});
-
-type AuthFormValues = z.infer<typeof authSchema>;
+import { AlertCircle, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
 
 function mapQueryError(code: string | null): string | null {
   switch (code) {
@@ -47,6 +41,16 @@ function mapQueryError(code: string | null): string | null {
     default:
       return null;
   }
+}
+
+interface LoginResponseBody {
+  loginId: string;
+  session: {
+    accessToken: string;
+    refreshToken: string;
+    expiresIn: number;
+    expiresAt: number | null;
+  };
 }
 
 function AuthShellContent() {
@@ -79,6 +83,18 @@ function AuthShellContent() {
     router.replace(target);
   }, [auth, authLoading, nextParam, router]);
 
+  const authSchema = z.object({
+    loginId: z
+      .string()
+      .trim()
+      .refine((value) => isValidLoginId(value), {
+        message: t('invalidLoginIdFormat'),
+      }),
+    password: z.string().min(1, t('invalidCredentials')),
+  });
+
+  type AuthFormValues = z.infer<typeof authSchema>;
+
   const {
     register,
     handleSubmit,
@@ -96,20 +112,39 @@ function AuthShellContent() {
     }
 
     try {
-      const supabase = createBrowserSupabaseClient();
-      const { error } = await supabase.auth.signInWithPassword({
-        email: values.email,
-        password: values.password,
+      const apiBaseUrl = (
+        process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000'
+      ).replace(/\/+$/, '');
+
+      const response = await fetch(`${apiBaseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          loginId: normalizeLoginId(values.loginId),
+          password: values.password,
+        }),
       });
 
-      if (error) {
-        setErrorMessage(error.message);
+      if (!response.ok) {
+        setErrorMessage(response.status === 401 ? t('invalidCredentials') : t('signInFailed'));
+        return;
+      }
+
+      const payload = (await response.json()) as LoginResponseBody;
+      const supabase = createBrowserSupabaseClient();
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: payload.session.accessToken,
+        refresh_token: payload.session.refreshToken,
+      });
+
+      if (sessionError) {
+        setErrorMessage(t('signInFailed'));
         return;
       }
 
       const resolved = await refreshAuth();
       if (!resolved) {
-        setErrorMessage('Sign-in succeeded, but no active session could be established.');
+        setErrorMessage(t('signInFailed'));
         return;
       }
 
@@ -132,17 +167,15 @@ function AuthShellContent() {
           ? nextParam
           : getDashboardPathForRole(resolved.role);
       router.replace(target);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Unable to sign in. Please try again.',
-      );
+    } catch {
+      setErrorMessage(t('signInFailed'));
     }
   };
 
   if (authLoading && auth?.authorized) {
     return (
       <div className="min-h-dvh bg-background flex items-center justify-center p-6">
-        <LoadingState label="Loading your CareDose workspace..." />
+        <LoadingState label={t('loadingWorkspace')} />
       </div>
     );
   }
@@ -179,20 +212,27 @@ function AuthShellContent() {
                   </div>
                 )}
 
-                <FormField label={t('emailLabel')} id="auth-email" error={errors.email?.message}>
+                <FormField
+                  label={t('loginIdLabel')}
+                  id="auth-login-id"
+                  error={errors.loginId?.message}
+                  hint={t('loginIdHint')}
+                >
                   <div className="relative">
-                    <Mail
+                    <KeyRound
                       className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant"
                       aria-hidden
                     />
                     <Input
-                      id="auth-email"
-                      type="email"
-                      autoComplete="email"
-                      placeholder="name@organization.org"
-                      className="pl-10"
-                      invalid={Boolean(errors.email)}
-                      {...register('email')}
+                      id="auth-login-id"
+                      type="text"
+                      autoComplete="username"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      placeholder={t('loginIdPlaceholder')}
+                      className="pl-10 uppercase"
+                      invalid={Boolean(errors.loginId)}
+                      {...register('loginId')}
                     />
                   </div>
                 </FormField>
@@ -220,7 +260,7 @@ function AuthShellContent() {
                       type="button"
                       onClick={() => setShowPw((p) => !p)}
                       className="absolute right-2 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface min-h-[44px] min-w-[44px] flex items-center justify-center"
-                      aria-label={showPw ? 'Hide password' : 'Show password'}
+                      aria-label={showPw ? t('hidePassword') : t('showPassword')}
                     >
                       {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -232,7 +272,7 @@ function AuthShellContent() {
                     href="/shells/auth/forgot-password"
                     className="text-xs font-medium text-primary hover:underline"
                   >
-                    Forgot password?
+                    {t('forgotPassword')}
                   </Link>
                 </div>
 
