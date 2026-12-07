@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { InformationalNotice } from '@caredose/ui';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { usePathname } from '@/i18n/routing';
 import { DesktopLayout } from '@/layouts/DesktopLayout';
 import { TabletLayout } from '@/layouts/TabletLayout';
@@ -23,6 +24,10 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
   const tCommon = useTranslations('common');
   const pathname = usePathname();
   const state = useOrgWorkspace();
+  const { auth } = useAuth();
+
+  const orgName = auth?.organizationName ?? t('orgName');
+  const adminName = auth?.displayName ?? t('adminName');
 
   const activeSection = resolveActiveSection(pathname);
 
@@ -76,7 +81,7 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
     <DeviceAdaptiveSwitch
       mobile={() => (
         <MobileLayout
-          title={t('orgName')}
+          title={orgName}
           subtitle={`${t('adminRole')} · ${t('heading')}`}
           navItems={mobileNavItems}
           activeNavId={activeSection}
@@ -88,13 +93,13 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
       tablet={() => (
         <TabletLayout
           brandName={tCommon('brandName')}
-          workspaceName={t('orgName')}
+          workspaceName={orgName}
           roleLabel={t('adminRole')}
           roleBadgeVariant="primary"
           title={t('heading')}
           subtitle={t('subtitle')}
-          footerPrimary={t('adminName')}
-          footerSecondary={t('orgName')}
+          footerPrimary={adminName}
+          footerSecondary={orgName}
           navItems={tabletNavItems}
           activeNavId={activeSection}
           navAriaLabel="Organization admin tablet navigation"
@@ -105,13 +110,13 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
       desktop={() => (
         <DesktopLayout
           brandName={tCommon('brandName')}
-          workspaceName={t('orgName')}
+          workspaceName={orgName}
           roleLabel={t('adminRole')}
           roleBadgeVariant="primary"
           title={t('heading')}
           subtitle={t('subtitle')}
-          footerPrimary={t('adminName')}
-          footerSecondary={t('orgName')}
+          footerPrimary={adminName}
+          footerSecondary={orgName}
           navItems={desktopNavItems}
           activeNavId={activeSection}
           navAriaLabel="Organization admin desktop navigation"

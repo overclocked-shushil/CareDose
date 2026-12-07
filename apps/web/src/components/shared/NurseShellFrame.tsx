@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Badge, InformationalNotice } from '@caredose/ui';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { usePathname } from '@/i18n/routing';
 import { DesktopLayout } from '@/layouts/DesktopLayout';
 import { TabletLayout } from '@/layouts/TabletLayout';
@@ -33,6 +34,10 @@ export function NurseShellFrame({ children }: { children: ReactNode }) {
   const tCommon = useTranslations('common');
   const pathname = usePathname();
   const state = useNurseWorkspace();
+  const { auth } = useAuth();
+
+  const workspaceName = auth?.organizationName ?? 'Organization Name';
+  const caregiverName = auth?.displayName ?? 'Assigned Caregiver';
 
   const activeSection = resolveActiveSection(pathname);
   const pageTitle = SECTION_TITLES[activeSection] ?? t('heading');
@@ -82,7 +87,7 @@ export function NurseShellFrame({ children }: { children: ReactNode }) {
       mobile={() => (
         <MobileLayout
           title={pageTitle}
-          subtitle="Assigned Caregiver · Current Shift"
+          subtitle={`${caregiverName} · ${workspaceName}`}
           navItems={mobileNavItems}
           activeNavId={activeSection}
           navAriaLabel="Nurse mobile navigation"
@@ -100,13 +105,13 @@ export function NurseShellFrame({ children }: { children: ReactNode }) {
       tablet={() => (
         <TabletLayout
           brandName={tCommon('brandName')}
-          workspaceName="Organization Name"
+          workspaceName={workspaceName}
           roleLabel="Nurse / Caregiver"
           roleBadgeVariant="primary"
           title={pageTitle}
-          subtitle="Assigned Caregiver · Current Shift"
-          footerPrimary="Assigned Caregiver"
-          footerSecondary="Current Shift"
+          subtitle={`${caregiverName} · Current Shift`}
+          footerPrimary={caregiverName}
+          footerSecondary={workspaceName}
           navItems={desktopNavItems}
           activeNavId={activeSection}
           navAriaLabel="Nurse tablet navigation"
@@ -117,13 +122,13 @@ export function NurseShellFrame({ children }: { children: ReactNode }) {
       desktop={() => (
         <DesktopLayout
           brandName={tCommon('brandName')}
-          workspaceName="Organization Name"
+          workspaceName={workspaceName}
           roleLabel="Nurse / Caregiver"
           roleBadgeVariant="primary"
           title={pageTitle}
-          subtitle="Assigned Caregiver · Organization Name · Current Shift"
-          footerPrimary="Assigned Caregiver"
-          footerSecondary="Current Shift"
+          subtitle={`${caregiverName} · ${workspaceName} · Current Shift`}
+          footerPrimary={caregiverName}
+          footerSecondary={workspaceName}
           navItems={desktopNavItems}
           activeNavId={activeSection}
           navAriaLabel="Nurse desktop navigation"

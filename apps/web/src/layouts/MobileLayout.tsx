@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/routing';
+import { SignOutButton } from '@/components/auth/SignOutButton';
 import { ThemeToggle } from '@/components/appearance-controls';
 import { ChevronLeft, type LucideIcon } from 'lucide-react';
 
@@ -60,6 +61,7 @@ export function MobileLayout({
           <div className="flex items-center gap-1.5 shrink-0">
             {headerBadge}
             <ThemeToggle />
+            <SignOutButton compact />
           </div>
         </div>
       </header>

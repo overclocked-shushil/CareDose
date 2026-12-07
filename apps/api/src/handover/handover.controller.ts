@@ -2,15 +2,15 @@ import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nest
 import type { ShiftWindow } from '@caredose/shared';
 import {
   CurrentAuth,
-  DevHeaderAuthGuard,
   Roles,
   RolesGuard,
+  SupabaseAuthGuard,
   type AuthContext,
 } from '../auth/auth-context';
 import { HandoverService } from './handover.service';
 
 @Controller('handovers')
-@UseGuards(DevHeaderAuthGuard, RolesGuard)
+@UseGuards(SupabaseAuthGuard, RolesGuard)
 export class HandoverController {
   constructor(private readonly handoverService: HandoverService) {}
 

@@ -1,15 +1,15 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
 import {
   CurrentAuth,
-  DevHeaderAuthGuard,
   Roles,
   RolesGuard,
+  SupabaseAuthGuard,
   type AuthContext,
 } from '../auth/auth-context';
 import { HandoverService } from '../handover/handover.service';
 
 @Controller('summaries')
-@UseGuards(DevHeaderAuthGuard, RolesGuard)
+@UseGuards(SupabaseAuthGuard, RolesGuard)
 export class SummaryController {
   constructor(private readonly handoverService: HandoverService) {}
 

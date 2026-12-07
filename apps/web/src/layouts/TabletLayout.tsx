@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Link } from '@/i18n/routing';
+import { SignOutButton } from '@/components/auth/SignOutButton';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeToggle } from '@/components/appearance-controls';
 import { Badge } from '@caredose/ui';
@@ -161,13 +162,16 @@ export function TabletLayout({
               {footerSecondary && (
                 <p className="text-xs text-on-surface-variant opacity-75">{footerSecondary}</p>
               )}
-              <Link
-                href={backHref}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline pt-1 min-h-[36px]"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" aria-hidden />
-                CareDose Home
-              </Link>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <Link
+                  href={backHref}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline min-h-[36px]"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden />
+                  CareDose Home
+                </Link>
+                <SignOutButton />
+              </div>
             </div>
           </aside>
         </div>

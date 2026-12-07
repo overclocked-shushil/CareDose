@@ -1,28 +1,83 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Link } from '@/i18n/routing';
-import { Button, Input, FormField, Card, CardContent, InformationalNotice } from '@caredose/ui';
+import { Link, useRouter } from '@/i18n/routing';
+import {
+  Button,
+  Card,
+  CardContent,
+  FormField,
+  InformationalNotice,
+  Input,
+  LoadingState,
+} from '@caredose/ui';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeToggle } from '@/components/appearance-controls';
-import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import {
+  getDashboardPathForRole,
+  isRoleAllowedOnPath,
+  isSafeRedirectPath,
+} from '@/lib/supabase/auth-context';
+import { AlertCircle, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 
 const authSchema = z.object({
-  email: z.string().email('Enter a valid email address'),
+  email: z.string().trim().email('Enter a valid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
 type AuthFormValues = z.infer<typeof authSchema>;
 
+function mapQueryError(code: string | null): string | null {
+  switch (code) {
+    case 'session_expired':
+      return 'Your session has expired. Please sign in again.';
+    case 'session_error':
+      return 'We could not verify your session. Please sign in again.';
+    case 'auth_callback_failed':
+      return 'The authentication link is invalid or has expired.';
+    case 'not_configured':
+      return 'Supabase authentication environment variables are not configured.';
+    default:
+      return null;
+  }
+}
+
 export default function AuthShellPage() {
   const t = useTranslations('shells.auth');
   const tCommon = useTranslations('common');
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { auth, isLoading: authLoading, isConfigured, refreshAuth } = useAuth();
+
   const [showPw, setShowPw] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(() =>
+    mapQueryError(searchParams.get('error')),
+  );
+
+  const nextParam = isSafeRedirectPath(searchParams.get('next'));
+
+  useEffect(() => {
+    const queryErr = mapQueryError(searchParams.get('error'));
+    if (queryErr) {
+      setErrorMessage(queryErr);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (authLoading || !auth?.authorized || !auth.role) return;
+    const target =
+      nextParam && isRoleAllowedOnPath(auth.role, nextParam)
+        ? nextParam
+        : getDashboardPathForRole(auth.role);
+    router.replace(target);
+  }, [auth, authLoading, nextParam, router]);
 
   const {
     register,
@@ -30,9 +85,67 @@ export default function AuthShellPage() {
     formState: { errors, isSubmitting },
   } = useForm<AuthFormValues>({ resolver: zodResolver(authSchema) });
 
-  const onSubmit = () => {
-    setStatusMessage(t('authRoutingNote'));
+  const onSubmit = async (values: AuthFormValues) => {
+    setErrorMessage(null);
+
+    if (!isConfigured) {
+      setErrorMessage(
+        'Supabase authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.',
+      );
+      return;
+    }
+
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email: values.email,
+        password: values.password,
+      });
+
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
+
+      const resolved = await refreshAuth();
+      if (!resolved) {
+        setErrorMessage('Sign-in succeeded, but no active session could be established.');
+        return;
+      }
+
+      if (!resolved.authorized || !resolved.role) {
+        await supabase.auth.signOut();
+        if (resolved.reason === 'inactive_profile') {
+          setErrorMessage('Your user profile is deactivated. Contact your administrator.');
+        } else if (resolved.reason === 'inactive_organization') {
+          setErrorMessage('Your organization workspace is currently inactive.');
+        } else {
+          setErrorMessage(
+            'Your account does not have an active CareDose role or organization assignment.',
+          );
+        }
+        return;
+      }
+
+      const target =
+        nextParam && isRoleAllowedOnPath(resolved.role, nextParam)
+          ? nextParam
+          : getDashboardPathForRole(resolved.role);
+      router.replace(target);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Unable to sign in. Please try again.',
+      );
+    }
   };
+
+  if (authLoading && auth?.authorized) {
+    return (
+      <div className="min-h-dvh bg-background flex items-center justify-center p-6">
+        <LoadingState label="Loading your CareDose workspace..." />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-background flex flex-col">
@@ -56,6 +169,16 @@ export default function AuthShellPage() {
           <Card variant="elevated">
             <CardContent className="pt-6">
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+                {errorMessage && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-md border border-error/30 bg-error/10 p-3 text-xs text-error"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+                    <span>{errorMessage}</span>
+                  </div>
+                )}
+
                 <FormField label={t('emailLabel')} id="auth-email" error={errors.email?.message}>
                   <div className="relative">
                     <Mail
@@ -65,6 +188,7 @@ export default function AuthShellPage() {
                     <Input
                       id="auth-email"
                       type="email"
+                      autoComplete="email"
                       placeholder="name@organization.org"
                       className="pl-10"
                       invalid={Boolean(errors.email)}
@@ -86,6 +210,7 @@ export default function AuthShellPage() {
                     <Input
                       id="auth-password"
                       type={showPw ? 'text' : 'password'}
+                      autoComplete="current-password"
                       placeholder="••••••••"
                       className="pl-10 pr-10"
                       invalid={Boolean(errors.password)}
@@ -102,19 +227,22 @@ export default function AuthShellPage() {
                   </div>
                 </FormField>
 
+                <div className="flex justify-end">
+                  <Link
+                    href="/shells/auth/forgot-password"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+
                 <Button type="submit" variant="primary" fullWidth loading={isSubmitting}>
                   {t('submit')}
                 </Button>
 
-                {statusMessage ? (
-                  <p className="text-center text-xs text-primary font-medium" role="status">
-                    {statusMessage}
-                  </p>
-                ) : (
-                  <p className="text-center text-xs text-on-surface-variant">
-                    {t('authRoutingNote')}
-                  </p>
-                )}
+                <p className="text-center text-xs text-on-surface-variant">
+                  {t('authRoutingNote')}
+                </p>
               </form>
             </CardContent>
           </Card>

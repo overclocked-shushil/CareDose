@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { InformationalNotice } from '@caredose/ui';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { usePathname } from '@/i18n/routing';
 import { DesktopLayout } from '@/layouts/DesktopLayout';
 import { TabletLayout } from '@/layouts/TabletLayout';
@@ -23,6 +24,10 @@ export function FamilyShellFrame({ children }: { children: ReactNode }) {
   const tCommon = useTranslations('common');
   const pathname = usePathname();
   const state = useFamilyWorkspace();
+  const { auth } = useAuth();
+
+  const workspaceName = auth?.organizationName ?? 'Organization Name';
+  const familyMemberName = auth?.displayName ?? 'Patient Name';
 
   const activeSection = resolveActiveSection(pathname);
 
@@ -81,8 +86,8 @@ export function FamilyShellFrame({ children }: { children: ReactNode }) {
     <DeviceAdaptiveSwitch
       mobile={() => (
         <MobileLayout
-          title="Patient Name"
-          subtitle="Room / Bed · Organization Name"
+          title={familyMemberName}
+          subtitle={`${t('portalLabel')} · ${workspaceName}`}
           navItems={mobileNavItems}
           activeNavId={activeSection}
           navAriaLabel="Patient and family mobile navigation"
@@ -93,13 +98,13 @@ export function FamilyShellFrame({ children }: { children: ReactNode }) {
       tablet={() => (
         <TabletLayout
           brandName={tCommon('brandName')}
-          workspaceName="Organization Name"
+          workspaceName={workspaceName}
           roleLabel="Patient / Family"
           roleBadgeVariant="tertiary"
-          title="Patient Name"
-          subtitle="Room / Bed · Read-only Summary"
-          footerPrimary="Patient Name"
-          footerSecondary={t('portalLabel')}
+          title={familyMemberName}
+          subtitle={t('portalLabel')}
+          footerPrimary={familyMemberName}
+          footerSecondary={workspaceName}
           navItems={tabletNavItems}
           activeNavId={activeSection}
           navAriaLabel="Patient and family tablet navigation"
@@ -110,13 +115,13 @@ export function FamilyShellFrame({ children }: { children: ReactNode }) {
       desktop={() => (
         <DesktopLayout
           brandName={tCommon('brandName')}
-          workspaceName="Organization Name"
+          workspaceName={workspaceName}
           roleLabel="Patient / Family"
           roleBadgeVariant="tertiary"
-          title="Patient Name"
-          subtitle="Room / Bed · Read-only Care Summary"
-          footerPrimary="Patient Name"
-          footerSecondary={t('portalLabel')}
+          title={familyMemberName}
+          subtitle={t('portalLabel')}
+          footerPrimary={familyMemberName}
+          footerSecondary={workspaceName}
           navItems={desktopNavItems}
           activeNavId={activeSection}
           navAriaLabel="Patient and family desktop navigation"

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { InformationalNotice } from '@caredose/ui';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { usePathname } from '@/i18n/routing';
 import { DesktopLayout } from '@/layouts/DesktopLayout';
 import { TabletLayout } from '@/layouts/TabletLayout';
@@ -22,6 +23,9 @@ export function PlatformShellFrame({ children }: { children: ReactNode }) {
   const t = useTranslations('shells.platform');
   const tCommon = useTranslations('common');
   const pathname = usePathname();
+  const { auth } = useAuth();
+
+  const adminName = auth?.displayName ?? t('adminName');
 
   const activeSection = resolveActiveSection(pathname);
 
@@ -107,7 +111,7 @@ export function PlatformShellFrame({ children }: { children: ReactNode }) {
           roleBadgeVariant="error"
           title={t('heading')}
           subtitle={t('subtitle')}
-          footerPrimary={t('adminName')}
+          footerPrimary={adminName}
           footerSecondary={t('orgName')}
           navItems={desktopNavItems}
           activeNavId={activeSection}
@@ -124,7 +128,7 @@ export function PlatformShellFrame({ children }: { children: ReactNode }) {
           roleBadgeVariant="error"
           title={t('heading')}
           subtitle={t('subtitle')}
-          footerPrimary={t('adminName')}
+          footerPrimary={adminName}
           footerSecondary={t('orgName')}
           navItems={desktopNavItems}
           activeNavId={activeSection}

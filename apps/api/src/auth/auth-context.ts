@@ -8,6 +8,7 @@ import {
   createParamDecorator,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { createClient } from '@supabase/supabase-js';
 import { USER_ROLES, type UserRole } from '@caredose/shared';
 
 export interface AuthContext {
@@ -30,45 +31,180 @@ export const CurrentAuth = createParamDecorator(
   },
 );
 
-function isUserRole(value: string): value is UserRole {
-  return (USER_ROLES as readonly string[]).includes(value);
+function isUserRole(value: unknown): value is UserRole {
+  return typeof value === 'string' && (USER_ROLES as readonly string[]).includes(value);
+}
+
+function isPlaceholder(value: string | undefined): boolean {
+  if (!value) return true;
+  return (
+    value.includes('replace-project-ref') ||
+    value.includes('replace-with-') ||
+    value.trim().length === 0
+  );
+}
+
+function extractBearerToken(authHeader: string | string[] | undefined): string | null {
+  const raw = Array.isArray(authHeader) ? authHeader[0] : authHeader;
+  if (!raw) return null;
+  const [scheme, token] = raw.split(' ');
+  if (scheme?.toLowerCase() !== 'bearer' || !token?.trim()) {
+    return null;
+  }
+  return token.trim();
+}
+
+interface OrganizationJoinRow {
+  status?: string;
+}
+
+interface MembershipRow {
+  organization_id: string;
+  role: string;
+  is_active: boolean;
+  organizations: OrganizationJoinRow | OrganizationJoinRow[] | null;
 }
 
 /**
- * Phase 1 dev-only AuthContext provider reading headers.
- * Phase 2 replaces this guard with Supabase Auth JWT verification.
+ * Verifies Supabase Auth JWTs and resolves user profile, platform admin status, and
+ * active organization membership from PostgreSQL under RLS (never using service-role bypass
+ * or trusting client-supplied role/organization headers).
  */
 @Injectable()
-export class DevHeaderAuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+export class SupabaseAuthGuard implements CanActivate {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<{
       headers: Record<string, string | string[] | undefined>;
       auth?: AuthContext;
     }>();
 
-    const rawUserId = req.headers['x-dev-user-id'];
-    const rawRole = req.headers['x-dev-role'];
-    const rawOrgId = req.headers['x-dev-org-id'];
-    const rawConsented = req.headers['x-dev-consented-residents'];
+    const supabaseUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey =
+      process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (isPlaceholder(supabaseUrl) || isPlaceholder(supabaseAnonKey)) {
+      if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_HEADER_AUTH === '1') {
+        req.auth = this.resolveDevHeaderFallback(req.headers);
+        return true;
+      }
+      throw new UnauthorizedException('Supabase authentication is not configured');
+    }
+
+    const token = extractBearerToken(req.headers['authorization']);
+    if (!token) {
+      throw new UnauthorizedException('Missing Bearer authorization token');
+    }
+
+    const supabase = createClient(supabaseUrl as string, supabaseAnonKey as string, {
+      global: {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser(token);
+
+    if (userError || !user) {
+      throw new UnauthorizedException('Invalid or expired authentication token');
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from('user_profiles')
+      .select('id, is_active')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (profileError) {
+      throw new UnauthorizedException('Unable to verify user profile');
+    }
+    if (profile && profile.is_active === false) {
+      throw new ForbiddenException('User profile is inactive');
+    }
+
+    const { data: platformAdmin, error: platformError } = await supabase
+      .from('platform_admins')
+      .select('user_id, is_active')
+      .eq('user_id', user.id)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (platformError) {
+      throw new UnauthorizedException('Unable to verify platform administrator status');
+    }
+
+    if (platformAdmin?.is_active) {
+      req.auth = {
+        userId: user.id,
+        role: 'super_admin',
+        organizationId: 'platform',
+      };
+      return true;
+    }
+
+    const { data: memberships, error: membershipError } = await supabase
+      .from('organization_members')
+      .select('organization_id, role, is_active, organizations(status)')
+      .eq('user_id', user.id)
+      .eq('is_active', true)
+      .order('created_at', { ascending: true });
+
+    if (membershipError) {
+      throw new UnauthorizedException('Unable to resolve organization membership');
+    }
+
+    const rows = (memberships ?? []) as unknown as MembershipRow[];
+    for (const row of rows) {
+      if (!isUserRole(row.role) || row.role === 'super_admin') {
+        continue;
+      }
+      const org = Array.isArray(row.organizations) ? row.organizations[0] : row.organizations;
+      if (org?.status && org.status !== 'active') {
+        continue;
+      }
+
+      req.auth = {
+        userId: user.id,
+        role: row.role,
+        organizationId: row.organization_id,
+      };
+      return true;
+    }
+
+    throw new ForbiddenException('No active CareDose role or organization membership found');
+  }
+
+  private resolveDevHeaderFallback(
+    headers: Record<string, string | string[] | undefined>,
+  ): AuthContext {
+    const rawUserId = headers['x-dev-user-id'];
+    const rawRole = headers['x-dev-role'];
+    const rawOrgId = headers['x-dev-org-id'];
+    const rawConsented = headers['x-dev-consented-residents'];
 
     const userId = Array.isArray(rawUserId) ? rawUserId[0] : rawUserId;
     const role = Array.isArray(rawRole) ? rawRole[0] : rawRole;
     const organizationId = Array.isArray(rawOrgId) ? rawOrgId[0] : rawOrgId;
     const consentedStr = Array.isArray(rawConsented) ? rawConsented[0] : rawConsented;
 
-    if (process.env.REQUIRE_AUTH_HEADERS === '1' && (!userId || !role || !organizationId)) {
-      throw new UnauthorizedException('Authentication headers required');
+    if (!userId || !role || !organizationId) {
+      throw new UnauthorizedException('Authentication headers required in dev header mode');
     }
-
-    const resolvedRole = role ?? 'nurse_caregiver';
-    if (!isUserRole(resolvedRole)) {
+    if (!isUserRole(role)) {
       throw new UnauthorizedException('Invalid role in auth context');
     }
 
-    req.auth = {
-      userId: userId ?? 'dev-nurse-1',
-      role: resolvedRole,
-      organizationId: organizationId ?? 'org-ananda-blr',
+    return {
+      userId,
+      role,
+      organizationId,
       consentedResidentIds: consentedStr
         ? consentedStr
             .split(',')
@@ -76,9 +212,13 @@ export class DevHeaderAuthGuard implements CanActivate {
             .filter(Boolean)
         : undefined,
     };
-    return true;
   }
 }
+
+/**
+ * @deprecated Use SupabaseAuthGuard. Preserved only as a named export for compatibility.
+ */
+export const DevHeaderAuthGuard = SupabaseAuthGuard;
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -98,7 +238,7 @@ export class RolesGuard implements CanActivate {
       throw new UnauthorizedException('Missing authentication context');
     }
     if (!requiredRoles.includes(req.auth.role)) {
-      throw new ForbiddenException(`Role ${req.auth.role} is not permitted for this resource`);
+      throw new ForbiddenException(`Role ${req.auth.role} is not permitted for this operation`);
     }
     return true;
   }
