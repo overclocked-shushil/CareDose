@@ -15,8 +15,23 @@ out/
 
 # Environment & Secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*credentials*.json
+*service-account*.json
+
+# Database Dumps & Local DBs
+*.dump
+*.sql.gz
+*.bak
+*.sqlite
+*.sqlite3
+*.db
 
 # Testing & Reports
 coverage/
