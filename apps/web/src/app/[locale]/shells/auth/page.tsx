@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
@@ -49,7 +49,7 @@ function mapQueryError(code: string | null): string | null {
   }
 }
 
-export default function AuthShellPage() {
+function AuthShellContent() {
   const t = useTranslations('shells.auth');
   const tCommon = useTranslations('common');
   const router = useRouter();
@@ -251,5 +251,19 @@ export default function AuthShellPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function AuthShellPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-dvh bg-background flex items-center justify-center p-4">
+          <LoadingState />
+        </div>
+      }
+    >
+      <AuthShellContent />
+    </Suspense>
   );
 }
