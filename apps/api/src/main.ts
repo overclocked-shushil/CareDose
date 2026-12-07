@@ -1,7 +1,10 @@
 import { NestFactory } from '@nestjs/core';
+import { loadApiEnv } from './env';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
+  loadApiEnv();
+
   const app = await NestFactory.create(AppModule);
 
   app.setGlobalPrefix('api');
