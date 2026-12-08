@@ -97,6 +97,7 @@ describe('LoginIdService & AccountsService', () => {
       });
       expect(res).toEqual({
         loginId: 'NUR-23456789',
+        mustChangePassword: false,
         session: {
           accessToken: 'acc-tok',
           refreshToken: 'ref-tok',

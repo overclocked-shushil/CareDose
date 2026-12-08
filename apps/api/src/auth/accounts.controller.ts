@@ -8,6 +8,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import type { AccountType } from '@caredose/shared';
 import {
   CurrentAuth,
   Roles,
@@ -18,7 +19,9 @@ import {
 import {
   AccountsService,
   type CreateAccountInput,
+  type CreateAccountResponse,
   type ManagedAccountSummary,
+  type UpdateAccountInput,
 } from './accounts.service';
 
 @Controller('accounts')
@@ -31,7 +34,7 @@ export class AccountsController {
   create(
     @CurrentAuth() actor: AuthContext,
     @Body() body: CreateAccountInput,
-  ): Promise<ManagedAccountSummary> {
+  ): Promise<CreateAccountResponse> {
     return this.accountsService.createAccount(actor, body);
   }
 
@@ -39,8 +42,33 @@ export class AccountsController {
   list(
     @CurrentAuth() actor: AuthContext,
     @Query('organizationId') organizationId?: string,
+    @Query('accountType') accountType?: AccountType,
+    @Query('status') status?: 'active' | 'inactive' | 'pending',
+    @Query('search') search?: string,
   ): Promise<ManagedAccountSummary[]> {
-    return this.accountsService.listManagedAccounts(actor, organizationId);
+    return this.accountsService.listManagedAccounts(actor, {
+      organizationId,
+      accountType,
+      status,
+      search,
+    });
+  }
+
+  @Get(':userId')
+  getOne(
+    @CurrentAuth() actor: AuthContext,
+    @Param('userId') userId: string,
+  ): Promise<ManagedAccountSummary> {
+    return this.accountsService.getAccountDetails(actor, userId);
+  }
+
+  @Patch(':userId')
+  update(
+    @CurrentAuth() actor: AuthContext,
+    @Param('userId') userId: string,
+    @Body() body: UpdateAccountInput,
+  ): Promise<ManagedAccountSummary> {
+    return this.accountsService.updateAccount(actor, userId, body);
   }
 
   @Patch(':userId/status')
@@ -56,8 +84,8 @@ export class AccountsController {
   resetPassword(
     @CurrentAuth() actor: AuthContext,
     @Param('userId') userId: string,
-    @Body() body: { password: string },
-  ): Promise<{ userId: string; updated: true }> {
+    @Body() body?: { password?: string },
+  ): Promise<{ userId: string; updated: true; temporaryPassword: string }> {
     return this.accountsService.resetAccountPassword(actor, userId, body?.password);
   }
 }

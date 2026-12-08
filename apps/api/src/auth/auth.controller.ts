@@ -19,4 +19,14 @@ export class AuthController {
   me(@CurrentAuth() auth: AuthContext): AuthContext {
     return auth;
   }
+
+  @Post('change-password')
+  @UseGuards(SupabaseAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  changePassword(
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: { newPassword?: string },
+  ): Promise<{ userId: string; mustChangePassword: false }> {
+    return this.loginIdService.changeFirstLoginPassword(auth, body?.newPassword);
+  }
 }
