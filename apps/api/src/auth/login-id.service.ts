@@ -131,8 +131,8 @@ export class LoginIdService {
     actor: AuthContext,
     newPassword: string | undefined,
   ): Promise<{ userId: string; mustChangePassword: false }> {
-    if (!newPassword || newPassword.length < 10) {
-      throw new BadRequestException('New password must be at least 10 characters.');
+    if (!newPassword || newPassword.trim().length < 10) {
+      throw new BadRequestException('New password must be at least 10 non-whitespace characters.');
     }
 
     const admin = getSupabaseAdminClient();

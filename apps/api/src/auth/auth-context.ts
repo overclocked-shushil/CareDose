@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  Optional,
   SetMetadata,
   UnauthorizedException,
   createParamDecorator,
@@ -15,11 +16,15 @@ export interface AuthContext {
   userId: string;
   role: UserRole;
   organizationId: string;
+  mustChangePassword?: boolean;
   consentedResidentIds?: string[];
 }
 
 export const ROLES_KEY = 'caredose_roles';
 export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
+
+export const ALLOW_PENDING_PASSWORD_CHANGE_KEY = 'caredose_allow_pending_password_change';
+export const AllowPendingPasswordChange = () => SetMetadata(ALLOW_PENDING_PASSWORD_CHANGE_KEY, true);
 
 export const CurrentAuth = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): AuthContext => {
@@ -72,6 +77,8 @@ interface MembershipRow {
  */
 @Injectable()
 export class SupabaseAuthGuard implements CanActivate {
+  constructor(@Optional() private readonly reflector?: Reflector) {}
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<{
       headers: Record<string, string | string[] | undefined>;
@@ -118,7 +125,7 @@ export class SupabaseAuthGuard implements CanActivate {
 
     const { data: profile, error: profileError } = await supabase
       .from('user_profiles')
-      .select('id, is_active')
+      .select('id, is_active, must_change_password')
       .eq('id', user.id)
       .maybeSingle();
 
@@ -127,6 +134,19 @@ export class SupabaseAuthGuard implements CanActivate {
     }
     if (profile && profile.is_active === false) {
       throw new ForbiddenException('User profile is inactive');
+    }
+
+    const mustChangePassword = Boolean(profile?.must_change_password);
+    const allowPendingPasswordChange = Boolean(
+      this.reflector?.getAllAndOverride<boolean>(ALLOW_PENDING_PASSWORD_CHANGE_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]),
+    );
+    if (mustChangePassword && !allowPendingPasswordChange) {
+      throw new ForbiddenException(
+        'Password change is required before accessing CareDose resources.',
+      );
     }
 
     const { data: platformAdmin, error: platformError } = await supabase
@@ -145,6 +165,7 @@ export class SupabaseAuthGuard implements CanActivate {
         userId: user.id,
         role: 'super_admin',
         organizationId: 'platform',
+        mustChangePassword,
       };
       return true;
     }
@@ -174,6 +195,7 @@ export class SupabaseAuthGuard implements CanActivate {
         userId: user.id,
         role: row.role,
         organizationId: row.organization_id,
+        mustChangePassword,
       };
       return true;
     }

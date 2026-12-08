@@ -1,5 +1,10 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
-import { CurrentAuth, SupabaseAuthGuard, type AuthContext } from './auth-context';
+import {
+  AllowPendingPasswordChange,
+  CurrentAuth,
+  SupabaseAuthGuard,
+  type AuthContext,
+} from './auth-context';
 import { LoginIdService, type LoginWithIdResult } from './login-id.service';
 
 @Controller('auth')
@@ -16,12 +21,14 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(SupabaseAuthGuard)
+  @AllowPendingPasswordChange()
   me(@CurrentAuth() auth: AuthContext): AuthContext {
     return auth;
   }
 
   @Post('change-password')
   @UseGuards(SupabaseAuthGuard)
+  @AllowPendingPasswordChange()
   @HttpCode(HttpStatus.OK)
   changePassword(
     @CurrentAuth() auth: AuthContext,

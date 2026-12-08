@@ -134,7 +134,82 @@ describe('SupabaseAuthGuard & RolesGuard', () => {
       userId: 'user-123',
       role: 'org_admin',
       organizationId: 'org-real-1',
+      mustChangePassword: false,
     });
+  });
+
+  it('blocks normal API routes when must_change_password is true, but allows AllowPendingPasswordChange routes', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_ANON_KEY = 'anon-key-123';
+
+    const mockSupabase = {
+      auth: {
+        getUser: jest.fn().mockResolvedValue({
+          data: { user: { id: 'user-pending-pw' } },
+          error: null,
+        }),
+      },
+      from: jest.fn((table: string) => {
+        if (table === 'user_profiles') {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: jest.fn().mockResolvedValue({
+                  data: { id: 'user-pending-pw', is_active: true, must_change_password: true },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'platform_admins') {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                order: jest.fn().mockResolvedValue({
+                  data: [
+                    {
+                      organization_id: 'org-real-1',
+                      role: 'org_admin',
+                      status: 'active',
+                      organizations: { status: 'active' },
+                    },
+                  ],
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }),
+    };
+
+    (createClient as jest.Mock).mockReturnValue(mockSupabase);
+
+    const blockedGuard = new SupabaseAuthGuard({
+      getAllAndOverride: jest.fn().mockReturnValue(false),
+    } as unknown as Reflector);
+    await expect(
+      blockedGuard.canActivate(makeHttpContext({ authorization: 'Bearer valid-jwt' })),
+    ).rejects.toThrow(ForbiddenException);
+
+    const allowedGuard = new SupabaseAuthGuard({
+      getAllAndOverride: jest.fn().mockReturnValue(true),
+    } as unknown as Reflector);
+    await expect(
+      allowedGuard.canActivate(makeHttpContext({ authorization: 'Bearer valid-jwt' })),
+    ).resolves.toBe(true);
   });
 
   it('rejects roles not permitted by RolesGuard', () => {
