@@ -15,7 +15,7 @@ export function ProtectedShellGate({
   allowedRoles,
   children,
 }: ProtectedShellGateProps): React.ReactElement | null {
-  const { auth, isLoading, isConfigured, error, refreshAuth, signOut } = useAuth();
+  const { auth, authState, isLoading, isConfigured, error, refreshAuth, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -28,10 +28,15 @@ export function ProtectedShellGate({
       return;
     }
 
+    if (authState === 'authenticated_password_change_required' || auth.mustChangePassword) {
+      router.replace('/shells/auth');
+      return;
+    }
+
     if (!auth.authorized || !auth.role || !allowedRoles.includes(auth.role)) {
       router.replace('/unauthorized');
     }
-  }, [allowedRoles, auth, isConfigured, isLoading, pathname, router]);
+  }, [allowedRoles, auth, authState, isConfigured, isLoading, pathname, router]);
 
   if (isLoading) {
     return (
@@ -70,7 +75,14 @@ export function ProtectedShellGate({
     );
   }
 
-  if (!auth || !auth.authorized || !auth.role || !allowedRoles.includes(auth.role)) {
+  if (
+    !auth ||
+    !auth.authorized ||
+    !auth.role ||
+    auth.mustChangePassword ||
+    authState === 'authenticated_password_change_required' ||
+    !allowedRoles.includes(auth.role)
+  ) {
     return (
       <div className="min-h-dvh bg-background flex items-center justify-center p-6">
         <LoadingState label="Redirecting..." />

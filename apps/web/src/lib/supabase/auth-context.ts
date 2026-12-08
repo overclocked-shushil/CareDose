@@ -11,6 +11,7 @@ export interface ResolvedAuthContext {
   organizationName: string | null;
   organizationSlug: string | null;
   authorized: boolean;
+  mustChangePassword: boolean;
   reason?: 'inactive_profile' | 'no_role_membership' | 'inactive_organization';
 }
 
@@ -102,7 +103,7 @@ export async function resolveAuthenticatedUserContext(
 
   const { data: profile, error: profileError } = await supabase
     .from('user_profiles')
-    .select('id, display_name, preferred_locale, is_active')
+    .select('id, display_name, preferred_locale, is_active, must_change_password')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -112,6 +113,8 @@ export async function resolveAuthenticatedUserContext(
 
   const displayName =
     profile?.display_name?.trim() || user.email?.split('@')[0] || 'CareDose User';
+
+  const mustChangePassword = Boolean(profile?.must_change_password);
 
   if (profile && profile.is_active === false) {
     return {
@@ -124,6 +127,7 @@ export async function resolveAuthenticatedUserContext(
       organizationName: null,
       organizationSlug: null,
       authorized: false,
+      mustChangePassword,
       reason: 'inactive_profile',
     };
   }
@@ -150,6 +154,7 @@ export async function resolveAuthenticatedUserContext(
       organizationName: 'CareDose Platform',
       organizationSlug: 'platform',
       authorized: true,
+      mustChangePassword,
     };
   }
 
@@ -185,6 +190,7 @@ export async function resolveAuthenticatedUserContext(
       organizationName: org?.name ?? 'Organization Workspace',
       organizationSlug: org?.slug ?? null,
       authorized: true,
+      mustChangePassword,
     };
   }
 
@@ -203,6 +209,7 @@ export async function resolveAuthenticatedUserContext(
     organizationName: null,
     organizationSlug: null,
     authorized: false,
+    mustChangePassword,
     reason: hasInactiveOrg ? 'inactive_organization' : 'no_role_membership',
   };
 }

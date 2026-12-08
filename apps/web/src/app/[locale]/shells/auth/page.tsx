@@ -59,7 +59,7 @@ function AuthShellContent() {
   const tCommon = useTranslations('common');
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { auth, isLoading: authLoading, isConfigured, refreshAuth } = useAuth();
+  const { auth, authState, isLoading: authLoading, isConfigured, refreshAuth, signOut } = useAuth();
 
   const [showPw, setShowPw] = useState(false);
   const [mustChangePasswordToken, setMustChangePasswordToken] = useState<string | null>(null);
@@ -79,14 +79,21 @@ function AuthShellContent() {
     }
   }, [searchParams]);
 
+  const requiresPasswordChange =
+    Boolean(mustChangePasswordToken) ||
+    authState === 'authenticated_password_change_required' ||
+    Boolean(auth?.authorized && auth?.mustChangePassword);
+
   useEffect(() => {
-    if (authLoading || !auth?.authorized || !auth.role) return;
+    if (authState !== 'authenticated_ready') return;
+    if (mustChangePasswordToken) return;
+    if (!auth?.authorized || !auth.role) return;
     const target =
       nextParam && isRoleAllowedOnPath(auth.role, nextParam)
         ? nextParam
         : getDashboardPathForRole(auth.role);
     router.replace(target);
-  }, [auth, authLoading, nextParam, router]);
+  }, [auth, authState, mustChangePasswordToken, nextParam, router]);
 
   const authSchema = z.object({
     loginId: z
@@ -168,6 +175,13 @@ function AuthShellContent() {
       }
 
       if (payload.mustChangePassword) {
+        setErrorMessage(null);
+        setMustChangePasswordToken(payload.session.accessToken);
+        return;
+      }
+
+      if (resolved.mustChangePassword) {
+        setErrorMessage(null);
         setMustChangePasswordToken(payload.session.accessToken);
         return;
       }
@@ -182,7 +196,7 @@ function AuthShellContent() {
     }
   };
 
-  if (mustChangePasswordToken) {
+  if (requiresPasswordChange) {
     const handleFirstLoginPasswordChange = async (e: React.FormEvent) => {
       e.preventDefault();
       setErrorMessage(null);
@@ -196,6 +210,18 @@ function AuthShellContent() {
       }
       setChangingPassword(true);
       try {
+        const supabase = createBrowserSupabaseClient();
+        let token = mustChangePasswordToken;
+        if (!token) {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          token = session?.access_token ?? null;
+        }
+        if (!token) {
+          throw new Error('Your session is not active. Please sign in again.');
+        }
+
         const apiBaseUrl = (
           process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001'
         ).replace(/\/+$/, '');
@@ -203,18 +229,25 @@ function AuthShellContent() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${mustChangePasswordToken}`,
+            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({ newPassword: newPasswordInput }),
         });
         if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { message?: string };
-          throw new Error(body.message ?? 'Failed to update password.');
+          const body = (await res.json().catch(() => ({}))) as { message?: string | string[] };
+          const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message;
+          throw new Error(msg ?? 'Failed to update password.');
         }
         setMustChangePasswordToken(null);
+        setNewPasswordInput('');
+        setConfirmPasswordInput('');
         const resolved = await refreshAuth();
-        if (resolved?.authorized && resolved.role) {
-          router.replace(getDashboardPathForRole(resolved.role));
+        if (resolved?.authorized && resolved.role && !resolved.mustChangePassword) {
+          const target =
+            nextParam && isRoleAllowedOnPath(resolved.role, nextParam)
+              ? nextParam
+              : getDashboardPathForRole(resolved.role);
+          router.replace(target);
         }
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : 'Failed to update password.');
@@ -263,6 +296,19 @@ function AuthShellContent() {
                 {changingPassword ? 'Updating...' : 'Update Password & Continue'}
               </Button>
             </form>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={changingPassword}
+              onClick={() => {
+                setMustChangePasswordToken(null);
+                setErrorMessage(null);
+                void signOut();
+              }}
+            >
+              Sign out
+            </Button>
           </CardContent>
         </Card>
       </div>

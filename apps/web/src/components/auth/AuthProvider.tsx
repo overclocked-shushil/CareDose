@@ -9,8 +9,16 @@ import {
   type ResolvedAuthContext,
 } from '@/lib/supabase/auth-context';
 
+export type AuthLifecycleState =
+  | 'loading'
+  | 'unauthenticated'
+  | 'authenticated_password_change_required'
+  | 'authenticated_ready'
+  | 'error';
+
 export interface AuthStateValue {
   auth: ResolvedAuthContext | null;
+  authState: AuthLifecycleState;
   isLoading: boolean;
   isConfigured: boolean;
   error: string | null;
@@ -103,16 +111,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
     router.replace('/shells/auth');
   }, [configured, router]);
 
+  const authState = React.useMemo<AuthLifecycleState>(() => {
+    if (isLoading) return 'loading';
+    if (error) return 'error';
+    if (!auth || !auth.authorized || !auth.role) return 'unauthenticated';
+    if (auth.mustChangePassword) return 'authenticated_password_change_required';
+    return 'authenticated_ready';
+  }, [auth, error, isLoading]);
+
   const value = React.useMemo<AuthStateValue>(
     () => ({
       auth,
+      authState,
       isLoading,
       isConfigured: configured,
       error,
       refreshAuth,
       signOut,
     }),
-    [auth, isLoading, configured, error, refreshAuth, signOut],
+    [auth, authState, isLoading, configured, error, refreshAuth, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

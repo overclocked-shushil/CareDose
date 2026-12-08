@@ -95,6 +95,10 @@ export async function middleware(request: NextRequest) {
     if (isProtected) {
       try {
         const authContext = await resolveAuthenticatedUserContext(supabase);
+        if (authContext?.authorized && authContext.mustChangePassword) {
+          const authUrl = new URL(`/${locale}/shells/auth`, request.url);
+          return redirectWithCookies(authUrl, response);
+        }
         if (
           !authContext?.authorized ||
           !authContext.role ||
@@ -111,7 +115,7 @@ export async function middleware(request: NextRequest) {
     } else if (pathnameWithoutLocale === '/shells/auth') {
       try {
         const authContext = await resolveAuthenticatedUserContext(supabase);
-        if (authContext?.authorized && authContext.role) {
+        if (authContext?.authorized && authContext.role && !authContext.mustChangePassword) {
           const dashboardUrl = new URL(
             `/${locale}${getDashboardPathForRole(authContext.role)}`,
             request.url,
