@@ -12,6 +12,16 @@ export interface EncryptedStaffContact {
   encryptionAlg: 'aes-256-gcm';
 }
 
+export interface EncryptedOrganizationContact {
+  contactPersonEncHex: string;
+  contactEmailEncHex: string;
+  contactPhoneEncHex: string;
+  dekWrappedHex: string;
+  encryptionKeyId: string;
+  encryptionKeyVersion: number;
+  encryptionAlg: 'aes-256-gcm';
+}
+
 function getMasterKek(): { key: Buffer; keyId: string; version: number } {
   const configured = process.env.IDENTITY_VAULT_MASTER_KEY?.trim();
   const keyId = process.env.IDENTITY_VAULT_KEY_ID?.trim() || 'caredose-vault-kek-v1';
@@ -86,6 +96,30 @@ export function encryptStaffContact(input: {
   return {
     emailEncHex: emailEnc ? toPgByteaHex(emailEnc) : null,
     mobileEncHex: mobileEnc ? toPgByteaHex(mobileEnc) : null,
+    dekWrappedHex: toPgByteaHex(dekWrapped),
+    encryptionKeyId: keyId,
+    encryptionKeyVersion: version,
+    encryptionAlg: 'aes-256-gcm',
+  };
+}
+
+export function encryptOrganizationContact(input: {
+  contactPerson: string;
+  contactEmail: string;
+  contactPhone: string;
+}): EncryptedOrganizationContact {
+  const { key: kek, keyId, version } = getMasterKek();
+  const dek = randomBytes(32);
+  const dekWrapped = aesGcmEncrypt(dek, kek);
+
+  const personEnc = aesGcmEncrypt(Buffer.from(input.contactPerson.trim(), 'utf8'), dek);
+  const emailEnc = aesGcmEncrypt(Buffer.from(input.contactEmail.trim().toLowerCase(), 'utf8'), dek);
+  const phoneEnc = aesGcmEncrypt(Buffer.from(input.contactPhone.trim(), 'utf8'), dek);
+
+  return {
+    contactPersonEncHex: toPgByteaHex(personEnc),
+    contactEmailEncHex: toPgByteaHex(emailEnc),
+    contactPhoneEncHex: toPgByteaHex(phoneEnc),
     dekWrappedHex: toPgByteaHex(dekWrapped),
     encryptionKeyId: keyId,
     encryptionKeyVersion: version,
