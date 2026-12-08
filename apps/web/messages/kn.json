@@ -165,6 +165,8 @@
       "primaryAction": "ಸಂಸ್ಥೆ ಸೇರಿಸಿ",
       "nav": {
         "organizations": "ಸಂಸ್ಥೆಗಳು",
+        "orgAdmins": "ಸಂಸ್ಥೆಯ ನಿರ್ವಾಹಕರು",
+        "orgAdminsShort": "ನಿರ್ವಾಹಕರು",
         "monitoring": "ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಮೇಲ್ವಿಚಾರಣೆ",
         "audit": "ಆಡಿಟ್ ಲಾಗ್",
         "config": "ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಕಾನ್ಫಿಗ್",

@@ -18,7 +18,7 @@ import {
   type PlatformServiceStatus,
 } from './workspace-data';
 
-export type PlatformSection = 'tenants' | 'monitoring' | 'audit' | 'config';
+export type PlatformSection = 'tenants' | 'admins' | 'monitoring' | 'audit' | 'config';
 
 const AUDIT_PAGE_SIZE = 5;
 

@@ -165,6 +165,8 @@
       "primaryAction": "Add organization",
       "nav": {
         "organizations": "Organizations",
+        "orgAdmins": "Organization Admins",
+        "orgAdminsShort": "Admins",
         "monitoring": "Platform Monitoring",
         "audit": "Audit Log",
         "config": "Platform Config",

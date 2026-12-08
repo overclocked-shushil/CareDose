@@ -45,6 +45,7 @@ function mapQueryError(code: string | null): string | null {
 
 interface LoginResponseBody {
   loginId: string;
+  mustChangePassword?: boolean;
   session: {
     accessToken: string;
     refreshToken: string;
@@ -61,6 +62,10 @@ function AuthShellContent() {
   const { auth, isLoading: authLoading, isConfigured, refreshAuth } = useAuth();
 
   const [showPw, setShowPw] = useState(false);
+  const [mustChangePasswordToken, setMustChangePasswordToken] = useState<string | null>(null);
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(() =>
     mapQueryError(searchParams.get('error')),
   );
@@ -162,6 +167,11 @@ function AuthShellContent() {
         return;
       }
 
+      if (payload.mustChangePassword) {
+        setMustChangePasswordToken(payload.session.accessToken);
+        return;
+      }
+
       const target =
         nextParam && isRoleAllowedOnPath(resolved.role, nextParam)
           ? nextParam
@@ -171,6 +181,93 @@ function AuthShellContent() {
       setErrorMessage(t('signInFailed'));
     }
   };
+
+  if (mustChangePasswordToken) {
+    const handleFirstLoginPasswordChange = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setErrorMessage(null);
+      if (newPasswordInput.length < 10) {
+        setErrorMessage('New password must be at least 10 characters.');
+        return;
+      }
+      if (newPasswordInput !== confirmPasswordInput) {
+        setErrorMessage('Passwords do not match.');
+        return;
+      }
+      setChangingPassword(true);
+      try {
+        const apiBaseUrl = (
+          process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001'
+        ).replace(/\/+$/, '');
+        const res = await fetch(`${apiBaseUrl}/api/auth/change-password`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${mustChangePasswordToken}`,
+          },
+          body: JSON.stringify({ newPassword: newPasswordInput }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { message?: string };
+          throw new Error(body.message ?? 'Failed to update password.');
+        }
+        setMustChangePasswordToken(null);
+        const resolved = await refreshAuth();
+        if (resolved?.authorized && resolved.role) {
+          router.replace(getDashboardPathForRole(resolved.role));
+        }
+      } catch (err) {
+        setErrorMessage(err instanceof Error ? err.message : 'Failed to update password.');
+      } finally {
+        setChangingPassword(false);
+      }
+    };
+
+    return (
+      <div className="min-h-dvh bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-sm" variant="elevated">
+          <CardContent className="pt-6 space-y-4">
+            <div className="space-y-1">
+              <h1 className="text-xl font-bold font-heading text-on-surface">
+                Change Temporary Password
+              </h1>
+              <p className="text-xs text-on-surface-variant">
+                You must set a new password (at least 10 characters) before continuing.
+              </p>
+            </div>
+            {errorMessage && (
+              <div className="p-3 rounded-md bg-error-container text-on-error-container text-xs">
+                {errorMessage}
+              </div>
+            )}
+            <form onSubmit={handleFirstLoginPasswordChange} className="space-y-3">
+              <FormField id="first-new-pw" label="New Password" required>
+                <Input
+                  id="first-new-pw"
+                  type="password"
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  required
+                />
+              </FormField>
+              <FormField id="first-confirm-pw" label="Confirm New Password" required>
+                <Input
+                  id="first-confirm-pw"
+                  type="password"
+                  value={confirmPasswordInput}
+                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                  required
+                />
+              </FormField>
+              <Button type="submit" variant="primary" className="w-full" disabled={changingPassword}>
+                {changingPassword ? 'Updating...' : 'Update Password & Continue'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (authLoading && auth?.authorized) {
     return (

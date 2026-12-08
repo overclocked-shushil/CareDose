@@ -10,9 +10,10 @@ import { TabletLayout } from '@/layouts/TabletLayout';
 import { MobileLayout, type NavItem } from '@/layouts/MobileLayout';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import type { PlatformSection } from '@/components/shared/usePlatformWorkspace';
-import { Building2, Globe, Settings, ShieldCheck } from 'lucide-react';
+import { Building2, Globe, Settings, ShieldCheck, UserCog } from 'lucide-react';
 
 function resolveActiveSection(pathname: string): PlatformSection {
+  if (pathname.startsWith('/shells/platform/admins')) return 'admins';
   if (pathname.startsWith('/shells/platform/monitoring')) return 'monitoring';
   if (pathname.startsWith('/shells/platform/audit')) return 'audit';
   if (pathname.startsWith('/shells/platform/config')) return 'config';
@@ -35,6 +36,12 @@ export function PlatformShellFrame({ children }: { children: ReactNode }) {
       label: t('nav.organizations'),
       icon: Building2,
       href: '/shells/platform',
+    },
+    {
+      id: 'admins',
+      label: t('nav.orgAdmins'),
+      icon: UserCog,
+      href: '/shells/platform/admins',
     },
     {
       id: 'monitoring',
@@ -62,6 +69,12 @@ export function PlatformShellFrame({ children }: { children: ReactNode }) {
       label: t('nav.organizations'),
       icon: Building2,
       href: '/shells/platform',
+    },
+    {
+      id: 'admins',
+      label: t('nav.orgAdminsShort'),
+      icon: UserCog,
+      href: '/shells/platform/admins',
     },
     {
       id: 'monitoring',

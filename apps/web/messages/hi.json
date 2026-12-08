@@ -165,6 +165,8 @@
       "primaryAction": "संस्था जोड़ें",
       "nav": {
         "organizations": "संगठन",
+        "orgAdmins": "संगठन व्यवस्थापक",
+        "orgAdminsShort": "व्यवस्थापक",
         "monitoring": "प्लेटफ़ॉर्म निगरानी",
         "audit": "ऑडिट लॉग",
         "config": "प्लेटफ़ॉर्म कॉन्फ़िग",
