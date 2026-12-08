@@ -1,24 +1,74 @@
 'use client';
 
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@caredose/ui';
+import { useState } from 'react';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+} from '@caredose/ui';
 import { Link } from '@/i18n/routing';
 import type { PlatformWorkspaceState } from '@/components/shared/usePlatformWorkspace';
-import { AlertTriangle, Building2, CheckCircle, Clock, Search, TrendingUp, Users } from 'lucide-react';
+import { CreateOrganizationDialog } from '@/components/platform/CreateOrganizationDialog';
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle,
+  Clock,
+  Plus,
+  RefreshCw,
+  Search,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
 
-const PLATFORM_KPI = [
-  { label: 'Total Organizations', value: '—', icon: Building2, color: 'text-primary' },
-  { label: 'Total Residents', value: '—', icon: Users, color: 'text-secondary' },
-  { label: 'Active Organizations', value: '—', icon: CheckCircle, color: 'text-success' },
-  { label: 'Operational Alerts', value: '—', icon: AlertTriangle, color: 'text-error' },
-  { label: 'Avg Adherence', value: '—', icon: TrendingUp, color: 'text-primary' },
-  { label: 'Pending Onboarding', value: '—', icon: Clock, color: 'text-warning' },
-];
+function renderOrgStatusBadge(status: string) {
+  if (status === 'active') {
+    return <Badge variant="success">Active</Badge>;
+  }
+  if (status === 'pending') {
+    return <Badge variant="warning">Pending</Badge>;
+  }
+  return <Badge variant="outline">Inactive</Badge>;
+}
 
 export function PlatformDesktopView({ state }: { state: PlatformWorkspaceState }) {
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const kpiCards = [
+    {
+      label: 'Total Organizations',
+      value: state.orgsLoading ? '—' : String(state.totalOrganizationsCount),
+      icon: Building2,
+      color: 'text-primary',
+    },
+    { label: 'Total Residents', value: '—', icon: Users, color: 'text-secondary' },
+    {
+      label: 'Active Organizations',
+      value: state.orgsLoading ? '—' : String(state.activeOrganizationsCount),
+      icon: CheckCircle,
+      color: 'text-success',
+    },
+    { label: 'Operational Alerts', value: '—', icon: AlertTriangle, color: 'text-error' },
+    { label: 'Avg Adherence', value: '—', icon: TrendingUp, color: 'text-primary' },
+    {
+      label: 'Pending Onboarding',
+      value: state.orgsLoading ? '—' : String(state.pendingOrganizationsCount),
+      icon: Clock,
+      color: 'text-warning',
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-6 gap-4">
-        {PLATFORM_KPI.map((kpi) => {
+        {kpiCards.map((kpi) => {
           const Icon = kpi.icon;
           return (
             <Card key={kpi.label} variant="elevated">
@@ -36,7 +86,24 @@ export function PlatformDesktopView({ state }: { state: PlatformWorkspaceState }
         <div className="col-span-8">
           <Card variant="elevated">
             <CardHeader className="flex flex-col gap-3 pb-3">
-              <CardTitle className="text-base">Organizations</CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-base">Organizations</CardTitle>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="compact"
+                    onClick={() => void state.loadOrganizations()}
+                    disabled={state.orgsLoading}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden />
+                    Refresh
+                  </Button>
+                  <Button variant="primary" size="compact" onClick={() => setCreateOpen(true)}>
+                    <Plus className="w-3.5 h-3.5 mr-1.5" aria-hidden />
+                    Create Organization
+                  </Button>
+                </div>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                 <div className="relative flex-1 min-w-[200px] max-w-sm">
                   <Search
@@ -52,7 +119,7 @@ export function PlatformDesktopView({ state }: { state: PlatformWorkspaceState }
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {(['all', 'active', 'pending'] as const).map((status) => (
+                  {(['all', 'active', 'pending', 'inactive'] as const).map((status) => (
                     <Button
                       key={status}
                       variant={state.statusFilter === status ? 'primary' : 'outline'}
@@ -67,44 +134,63 @@ export function PlatformDesktopView({ state }: { state: PlatformWorkspaceState }
               </div>
             </CardHeader>
             <CardContent>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-outline-variant">
-                    {['ID', 'Organization Name', 'Region', 'Plan', 'Residents', 'Status'].map(
-                      (h) => (
-                        <th
-                          key={h}
-                          className="text-left text-xs font-medium text-on-surface-variant pb-2 pr-4"
-                        >
-                          {h}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant/50">
-                  {state.filteredTenants.map((tenant) => (
-                    <tr key={tenant.id}>
-                      <td className="py-3 pr-4 font-mono text-xs text-on-surface-variant">
-                        {tenant.id}
-                      </td>
-                      <td className="py-3 pr-4 font-medium text-on-surface">{tenant.name}</td>
-                      <td className="py-3 pr-4 text-on-surface-variant">{tenant.region}</td>
-                      <td className="py-3 pr-4">
-                        <Badge variant="primary">{tenant.plan}</Badge>
-                      </td>
-                      <td className="py-3 pr-4 font-mono text-on-surface-variant">
-                        {tenant.residents}
-                      </td>
-                      <td className="py-3">
-                        <Badge variant={tenant.status === 'active' ? 'success' : 'warning'}>
-                          {tenant.status === 'active' ? 'Active' : 'Pending'}
-                        </Badge>
-                      </td>
+              {state.orgsLoading ? (
+                <LoadingState label="Loading organizations..." />
+              ) : state.orgsError ? (
+                <ErrorState
+                  title="Unable to load organizations"
+                  description={state.orgsError}
+                  action={
+                    <Button
+                      variant="outline"
+                      size="compact"
+                      onClick={() => void state.loadOrganizations()}
+                    >
+                      Retry
+                    </Button>
+                  }
+                />
+              ) : state.filteredTenants.length === 0 ? (
+                <EmptyState
+                  title="No organizations found"
+                  description="Create a new organization or adjust your search and status filters."
+                />
+              ) : (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-outline-variant">
+                      {['ID', 'Organization Name', 'Region', 'Plan', 'Residents', 'Status'].map(
+                        (h) => (
+                          <th
+                            key={h}
+                            className="text-left text-xs font-medium text-on-surface-variant pb-2 pr-4"
+                          >
+                            {h}
+                          </th>
+                        ),
+                      )}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant/50">
+                    {state.filteredTenants.map((tenant) => (
+                      <tr key={tenant.uuid}>
+                        <td className="py-3 pr-4 font-mono text-xs text-on-surface-variant">
+                          {tenant.id}
+                        </td>
+                        <td className="py-3 pr-4 font-medium text-on-surface">{tenant.name}</td>
+                        <td className="py-3 pr-4 text-on-surface-variant">{tenant.region}</td>
+                        <td className="py-3 pr-4">
+                          <Badge variant="primary">{tenant.plan}</Badge>
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-on-surface-variant">
+                          {tenant.residents}
+                        </td>
+                        <td className="py-3">{renderOrgStatusBadge(tenant.status)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -134,6 +220,12 @@ export function PlatformDesktopView({ state }: { state: PlatformWorkspaceState }
           </Card>
         </div>
       </div>
+
+      <CreateOrganizationDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreate={state.createOrganization}
+      />
     </div>
   );
 }
