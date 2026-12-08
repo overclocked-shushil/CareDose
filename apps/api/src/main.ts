@@ -7,10 +7,21 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
 
+  const configuredOrigins = (process.env.CORS_ORIGIN ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  const allowedOrigins =
+    configuredOrigins.length > 0
+      ? configuredOrigins
+      : process.env.NODE_ENV === 'production'
+        ? []
+        : ['http://localhost:3000', 'http://localhost:3002'];
+
   app.setGlobalPrefix('api');
   app.enableCors({
-    // Phase 1: allow local dev origins only
-    origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
+    origin: allowedOrigins,
     credentials: true,
   });
 
