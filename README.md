@@ -12,7 +12,7 @@ Multi-tenant medication management platform for old-age homes and NGOs in India.
 CareDose/
 ├── apps/
 │   ├── web/              # Next.js 15 App Router + Tailwind + next-intl (en, hi, kn)
-│   ├── api/              # NestJS modular monolith API (/api/health, /api/handovers, /api/summaries)
+│   ├── api/              # NestJS modular monolith API (/api/health, /api/auth/*, /api/accounts, /api/handovers, /api/summaries)
 │   ├── worker/           # BullMQ background worker (handover-generation + planned Phase 2+ stubs)
 │   └── llm-gateway/      # Express + Zod isolated SLM gateway (/health, /v1/summarize, /v1/handover)
 ├── packages/
@@ -69,9 +69,19 @@ Open:
 
 To run the full shift-handover pipeline end to end:
 
-### 1. Configure `.env`
+### 1. Configure Environment Files
 
-Copy `.env.example` to `.env` and verify the SLM & gateway settings:
+Copy the `.env.example` templates into their respective folders (never commit real `.env` or `.env.local` files):
+
+```bash
+cp .env.example .env
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+```
+
+Populate `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `apps/api/.env`, and `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_API_BASE_URL=http://localhost:3001` in `apps/web/.env.local`.
+
+Verify the SLM & gateway settings in `.env`:
 
 ```env
 SLM_PROVIDER=inference
@@ -117,6 +127,29 @@ source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app:app --host 127.0.0.1 --port 8081
 ```
+
+---
+
+## Authentication & Login ID Setup
+
+CareDose uses **Login ID + Password** authentication backed by Supabase Auth with no public self-registration:
+
+- **Login ID formats:** `PAT-XXXXXXXX` (Patient), `FAM-XXXXXXXX` (Family), `NUR-XXXXXXXX` (Nurse/Caregiver), `ADM-XXXXXXXX` (Organization Admin), `SAD-XXXXXXXX` (Super Admin).
+- **Account hierarchy:**
+  - Super Admin creates Organization Admins (`POST /api/accounts`).
+  - Organization Admins create Nurse/Caregiver, Patient, and Family accounts only within their own organization.
+- **Database migrations:** Apply the SQL files in `supabase/migrations/` (including `202612080008_login_id_auth_and_accounts.sql`).
+- **Bootstrap the first Super Admin (one-time):**
+
+```bash
+pnpm --filter @caredose/shared build
+pnpm --filter @caredose/api build
+
+# Set BOOTSTRAP_DISPLAY_NAME, BOOTSTRAP_LOCALE (en|hi|kn), and BOOTSTRAP_PASSWORD (>= 12 chars) in your shell:
+node apps/api/dist/auth/bootstrap-super-admin.js
+```
+
+Sign in at `http://localhost:3000/en/shells/auth` using the generated `SAD-XXXXXXXX` Login ID and password (with `apps/api` running on port `3001`).
 
 ---
 
