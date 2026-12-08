@@ -61,7 +61,7 @@ interface OrganizationJoinRow {
 interface MembershipRow {
   organization_id: string;
   role: string;
-  is_active: boolean;
+  status: string;
   organizations: OrganizationJoinRow | OrganizationJoinRow[] | null;
 }
 
@@ -151,9 +151,9 @@ export class SupabaseAuthGuard implements CanActivate {
 
     const { data: memberships, error: membershipError } = await supabase
       .from('organization_members')
-      .select('organization_id, role, is_active, organizations(status)')
+      .select('organization_id, role, status, organizations(status)')
       .eq('user_id', user.id)
-      .eq('is_active', true)
+      .eq('status', 'active')
       .order('created_at', { ascending: true });
 
     if (membershipError) {

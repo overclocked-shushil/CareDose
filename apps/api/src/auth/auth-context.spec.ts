@@ -106,7 +106,7 @@ describe('SupabaseAuthGuard & RolesGuard', () => {
                     {
                       organization_id: 'org-real-1',
                       role: 'org_admin',
-                      is_active: true,
+                      status: 'active',
                       organizations: { status: 'active' },
                     },
                   ],

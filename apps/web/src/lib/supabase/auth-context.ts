@@ -77,7 +77,7 @@ interface OrganizationJoinRow {
 interface MembershipRow {
   organization_id: string;
   role: string;
-  is_active: boolean;
+  status: string;
   organizations: OrganizationJoinRow | OrganizationJoinRow[] | null;
 }
 
@@ -155,9 +155,9 @@ export async function resolveAuthenticatedUserContext(
 
   const { data: memberships, error: membershipError } = await supabase
     .from('organization_members')
-    .select('organization_id, role, is_active, organizations(id, name, slug, status)')
+    .select('organization_id, role, status, organizations(id, name, slug, status)')
     .eq('user_id', user.id)
-    .eq('is_active', true)
+    .eq('status', 'active')
     .order('created_at', { ascending: true });
 
   if (membershipError) {
