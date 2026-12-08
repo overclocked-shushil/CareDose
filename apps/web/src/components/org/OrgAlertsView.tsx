@@ -40,13 +40,29 @@ function AlertFilterBar({ mobile = false }: { mobile?: boolean }) {
   );
 }
 
+function getAlertAccentClass(alert: OrgAlertItem): string {
+  if (alert.severity === 'error' || alert.category === 'Overdue Round' || alert.category === 'Reorder Needed') {
+    return 'border-l-4 border-l-error';
+  }
+  if (alert.category === 'Unassigned Shift') {
+    return 'border-l-4 border-l-tertiary';
+  }
+  if (alert.severity === 'warning' || alert.category === 'Low Stock') {
+    return 'border-l-4 border-l-warning';
+  }
+  return 'border-l-4 border-l-primary';
+}
+
 function OrgAlertCard({ alert }: { alert: OrgAlertItem }) {
   return (
-    <Card variant={alert.severity === 'error' ? 'featured' : 'elevated'}>
+    <Card
+      variant="interactive"
+      className={`rounded-lg transition-colors ${getAlertAccentClass(alert)}`}
+    >
       <CardContent className="py-3.5 space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="font-semibold text-sm text-on-surface">{alert.title}</p>
+            <p className="font-semibold text-sm text-on-surface leading-snug">{alert.title}</p>
             <p className="text-xs text-on-surface-variant mt-0.5">{alert.targetReference}</p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -56,10 +72,10 @@ function OrgAlertCard({ alert }: { alert: OrgAlertItem }) {
             </Badge>
           </div>
         </div>
-        <p className="text-xs text-on-surface-variant">{alert.detail}</p>
-        <p className="text-xs font-mono text-on-surface-variant flex items-center gap-1">
-          <Clock className="w-3.5 h-3.5" aria-hidden />
-          {alert.timestamp}
+        <p className="text-xs text-on-surface leading-relaxed">{alert.detail}</p>
+        <p className="text-xs font-mono text-on-surface-variant flex items-center gap-1.5 pt-0.5">
+          <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden />
+          <span>{alert.timestamp}</span>
         </p>
       </CardContent>
     </Card>
