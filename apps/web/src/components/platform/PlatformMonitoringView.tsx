@@ -25,6 +25,7 @@ import type {
 } from '@/components/shared/workspace-data';
 import { Activity, Bell, Clock, Cpu, Eye, RefreshCw, Search, Server } from 'lucide-react';
 import { PlatformSlmMonitoringCard } from '@/components/platform/PlatformSlmSection';
+import { PlatformOtpDeliveryTestCard } from '@/components/platform/PlatformOtpDeliveryTestCard';
 
 function getServiceBadgeVariant(
   status: PlatformServiceStatus,
@@ -348,6 +349,7 @@ export function PlatformMonitoringView() {
             <PlatformSlmMonitoringCard />
             {jobQueueSection}
             {notificationSection}
+            <PlatformOtpDeliveryTestCard />
           </div>
         )}
         tablet={() => (
@@ -400,6 +402,7 @@ export function PlatformMonitoringView() {
             <PlatformSlmMonitoringCard />
             {jobQueueSection}
             {notificationSection}
+            <PlatformOtpDeliveryTestCard />
           </div>
         )}
         desktop={() => (
@@ -483,7 +486,10 @@ export function PlatformMonitoringView() {
 
             <div className="grid grid-cols-12 gap-6 items-start">
               <div className="col-span-12 xl:col-span-8 min-w-0">{jobQueueSection}</div>
-              <div className="col-span-12 xl:col-span-4 min-w-0">{notificationSection}</div>
+              <div className="col-span-12 xl:col-span-4 min-w-0 space-y-4">
+                {notificationSection}
+                <PlatformOtpDeliveryTestCard />
+              </div>
             </div>
           </div>
         )}
