@@ -212,7 +212,7 @@ export class PatientPortalService {
       supabase
         .schema('clinical')
         .from('medication_schedules')
-        .select('id, medication_name, dose_label, prescribing_clinician, scheduled_time_ist')
+        .select('id, medication_name, dose_label, prescribing_clinician_ref, scheduled_time_ist')
         .eq('organization_id', scope.organizationId)
         .eq('health_id', scope.healthId)
         .eq('is_active', true)
@@ -272,14 +272,14 @@ export class PatientPortalService {
       id: string;
       medication_name: string;
       dose_label: string;
-      prescribing_clinician: string;
+      prescribing_clinician_ref: string;
       scheduled_time_ist: string;
     }>).map((s) => ({
       id: s.id,
       name: s.medication_name,
       dose: s.dose_label,
       time: `${s.scheduled_time_ist.slice(0, 5)} IST`,
-      prescriber: s.prescribing_clinician,
+      prescriber: s.prescribing_clinician_ref,
       status: deriveScheduleStatus(s.scheduled_time_ist, latestBySchedule.get(s.id)),
     }));
 

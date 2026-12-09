@@ -286,7 +286,7 @@ export class NurseService {
           .schema('clinical')
           .from('medication_schedules')
           .select(
-            'id, health_id, medication_name, dose_label, prescribing_clinician, scheduled_window, scheduled_time_ist, operational_notes',
+            'id, health_id, medication_name, dose_label, prescribing_clinician_ref, scheduled_window, scheduled_time_ist, operational_notes',
           )
           .eq('organization_id', orgId)
           .eq('is_active', true)
@@ -330,7 +330,7 @@ export class NurseService {
       health_id: string;
       medication_name: string;
       dose_label: string;
-      prescribing_clinician: string;
+      prescribing_clinician_ref: string;
       scheduled_window: string;
       scheduled_time_ist: string;
       operational_notes: string | null;
@@ -347,7 +347,7 @@ export class NurseService {
         room: resident?.roomBed ?? '',
         medication: s.medication_name,
         dose: s.dose_label,
-        prescriber: s.prescribing_clinician,
+        prescriber: s.prescribing_clinician_ref,
         scheduledWindow: s.scheduled_window,
         scheduledTime: timeFormatted,
         status: deriveScheduleStatus(s.scheduled_time_ist, latest?.status),
@@ -605,19 +605,25 @@ export class NurseService {
       throw new InternalServerErrorException(`Failed to record MAR event: ${insertError.message}`);
     }
 
-    await supabase.schema('audit').from('audit_events').insert({
-      action: 'mar.event_recorded',
-      actor_id: auth.userId,
-      actor_role: auth.role,
-      organization_id: orgId,
-      resource_id: inserted.id,
-      outcome: 'success',
-      metadata: {
-        scheduleId: schedule.id,
-        healthId: schedule.health_id,
-        status: body.status,
-      },
-    });
+    await supabase
+      .schema('audit')
+      .from('audit_events')
+      .insert({
+        event_type: 'mar.event_recorded',
+        category: 'Administrative Events',
+        actor_id: auth.userId,
+        actor_role: auth.role,
+        organization_id: orgId,
+        resource_type: 'MedicationAdministrationEvent',
+        resource_id: inserted.id,
+        outcome: 'Success',
+        metadata: {
+          scheduleId: schedule.id,
+          healthId: schedule.health_id,
+          status: body.status,
+        },
+      })
+      .then(() => undefined, () => undefined);
 
     return inserted;
   }
