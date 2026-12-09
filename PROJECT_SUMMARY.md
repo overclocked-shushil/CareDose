@@ -1,31 +1,20 @@
-# CareDose — Complete Project Summary
+# CareDose — Complete Project Summary & Status
 
 > **Multi-tenant medication management platform for old-age homes and NGOs in India.**
-> **Current Phase:** Phase 1 — Project Setup, Design System Foundation, Portal Shells & Service Scaffolds.
-> **Non-Clinical Safety Boundary:** CareDose is strictly for medication reminders, administration recordkeeping, inventory tracking, and operational alerts. It does **not** prescribe medicines, diagnose conditions, recommend doses, or make clinical decisions.
+> **Current Status:** Active Phase 1 → Phase 2 transition — Design system, portal shells, SLM shift-handover pipeline, and **live Supabase Auth + PostgreSQL + Identity Vault** integration for Super Admin, Organization provisioning, and Organization Admin management.
+> **Non-Clinical Safety Boundary:** CareDose is strictly for medication reminders, administration recordkeeping, inventory tracking, operational alerts, and staff-written shift handover note shortening. It does **not** prescribe medicines, diagnose conditions, recommend doses, or make clinical decisions.
 
 ---
 
 ## 1. Repository & Tooling Overview
 
-- **Package Manager:** `pnpm@12.23.0` (`package.json` updated from `9.15.4`; `engines.pnpm >= 9.0.0`, `engines.node >= 20.11.0`)
-- **Monorepo Orchestrator:** Turborepo `2.4.4` (`turbo.json`) with tasks: `build`, `dev`, `lint`, `typecheck`, `test`
-- **Language:** TypeScript `5.7.3`
-- **Code Quality:** ESLint `9.19.0`, Prettier `3.4.2`, Jest `29.7.0`, Playwright `1.50.1`
-- **Local Infrastructure:** `docker-compose.yml` defines a loopback-bound `redis:7.4-alpine` (`127.0.0.1:6379`) for future BullMQ queues.
-
-### Root Scripts (`package.json`)
-
-| Script | Command | Purpose |
-| :--- | :--- | :--- |
-| `dev` | `turbo run dev` | Run dev servers across workspaces |
-| `build` | `turbo run build` | Build all packages and apps |
-| `lint` | `turbo run lint` | Lint all workspaces |
-| `typecheck` | `turbo run typecheck` | Typecheck all workspaces |
-| `test` | `turbo run test && pnpm test:integration` | Run unit & integration tests |
-| `test:integration` | `jest --config tests/jest.config.ts` | Run integration suite |
-| `test:e2e` | `playwright test --config tests/playwright.config.ts` | Run Playwright E2E tests |
-| `format` / `format:check` | `prettier ...` | Format or verify formatting |
+- **Package Manager:** `pnpm@12.23.0` (`engines.pnpm >= 9.0.0`, `engines.node >= 20.11.0`)
+- **Monorepo Orchestrator:** Turborepo `2.4.4` (`turbo.json`) with `build`, `dev`, `lint`, `typecheck`, `test`
+- **Language:** TypeScript `5.7.3` + Python `3.11` (`services/slm-inference`)
+- **Testing & Quality:** Jest `29.7.0`, Playwright `1.50.1` + `@axe-core/playwright`, pytest, ESLint `9.19.0`, Prettier `3.4.2`
+- **Local Infrastructure (`docker-compose.yml`):**
+  - `redis:7.4-alpine` (AOF enabled, bound to `127.0.0.1:6379`)
+  - `slm-inference` (FastAPI + PyTorch CPU, bound to `127.0.0.1:8081`, named HF cache volume)
 
 ---
 
@@ -34,117 +23,102 @@
 ```text
 CareDose/
 ├── apps/
-│   ├── web/              # Next.js 15.2.4 App Router + Tailwind + next-intl (en, hi, kn)
-│   ├── api/              # NestJS 10.4.22 modular monolith API scaffold (/api/health)
-│   ├── worker/           # Background worker Phase 1 stub (future BullMQ + Redis)
-│   └── llm-gateway/      # Express + Zod isolated LLM gateway stub (port 3002)
+│   ├── web/              # Next.js 15.2.4 App Router + Tailwind + next-intl (en, hi, kn) + Supabase SSR
+│   ├── api/              # NestJS 10.4.22 API (Auth, Organizations, Accounts, Handover, Summary, Health)
+│   ├── worker/           # BullMQ background worker (handover-generation + planned Phase 2+ stubs)
+│   └── llm-gateway/      # Express + Zod isolated SLM gateway (/health, /v1/summarize, /v1/handover)
 ├── packages/
-│   ├── shared/           # Shared types, roles, locales, 8 medication statuses, tokens, safety
-│   ├── ui/               # Warm Clinical Clarity UI component library (Radix + Tailwind)
+│   ├── shared/           # Roles, locales, 8 medication statuses, Login IDs, handover & safety rules, tokens
+│   ├── ui/               # Warm Clinical Clarity UI library (22 Radix + Tailwind components)
 │   └── config/           # Shared ESLint, Prettier, and TypeScript configs
+├── services/
+│   └── slm-inference/    # Python FastAPI service loading Falconsai/medical_summarization
+├── supabase/
+│   └── migrations/       # 12 SQL migrations (schemas, enums, tables, triggers, RLS, Identity Vault)
 ├── design-reference/     # Original Stitch design system doc + 16 HTML screen exports
-├── docs/                 # Phase 1 architecture & Stitch UI audit
-├── tests/                # Jest integration & Playwright E2E test suites
-├── docker-compose.yml    # Local Redis 7.4 Alpine container
-├── turbo.json            # Turborepo pipeline configuration
-└── pnpm-workspace.yaml   # Workspace package globs
+├── docs/                 # Architecture, Stitch UI audit, SLM integration, i18n review tracker
+└── tests/                # Jest integration, Playwright E2E (+ axe-core), and golden fixtures
 ```
 
 ---
 
-## 3. Applications (`apps/`)
+## 3. Supabase Database & Security Architecture (`supabase/migrations/`)
 
-### 3.1 `apps/web` (`@caredose/web`)
-- **Framework:** Next.js `15.2.4` (App Router) with Tailwind CSS and `next-intl` (`3.26.3`).
-- **Localization:** English (`en`), Hindi (`hi`), and Kannada (`kn`) via `apps/web/messages/{en,hi,kn}.json`, `src/i18n/routing.ts`, `src/i18n/request.ts`, and `src/middleware.ts`, with `Asia/Kolkata` (IST) formatting.
-- **Device-Adaptive Architecture:**
-  - `src/hooks/useDeviceLayout.ts`
-  - `src/layouts/MobileLayout.tsx`, `TabletLayout.tsx`, `DesktopLayout.tsx`
-  - `src/components/shared/DeviceAdaptiveSwitch.tsx`
+12 additive SQL migrations (`202612060001` through `202612090002`) establish 5 separated schemas with `ENABLE` + `FORCE ROW LEVEL SECURITY`:
+
+- **`public` (Platform & Tenant Management):**
+  - `organizations` (with `organization_type`, `registration_number`, `contact_person`, `city`, `state`, `pin_code`, `status`)
+  - `organization_settings`, `organization_members` (with `is_primary_admin` partial unique index), `organization_invitations`, `organization_subscriptions`
+  - `user_profiles` (`login_id`, `account_type`, `must_change_password`, `is_active`, `preferred_locale`)
+  - `platform_admins`, `platform_config`, `role_permissions`
+  - `login_id_directory` (server-only Login ID `PAT/FAM/NUR/ADM/SAD-XXXXXXXX` → internal Auth email mapping; `REVOKE ALL` from `PUBLIC, anon, authenticated`)
+- **`identity_vault` (DPDP Act AES-256-GCM Envelope-Encrypted PII):**
+  - `resident_identities` (`CD-XXXX-XXXX-XXXX` Mod-36 check-digit Health IDs + encrypted resident PII)
+  - `family_consents`
+  - `staff_identities` (encrypted Org Admin / staff email & mobile number)
+  - `organization_contacts` (encrypted organization contact PII)
+  - Zero plaintext PII and zero encryption keys stored in PostgreSQL; `service_role` backend-only access.
+- **`clinical` (De-Identified Operational Zone):**
+  - Medication schedules, MAR events, vital logs, staff shifts, inventory, care updates, notifications, operational alerts, and `handover_drafts` / `handover_entries` / `handover_versions`.
+- **`audit` (Append-Only Immutable Compliance Trail):**
+  - `audit.audit_events` recording auth, organization provisioning, org-admin lifecycle, and handover events without plaintext PII or passwords.
+- **`ops` (Non-PII Platform Telemetry):**
+  - `service_health_snapshots`, `job_queue_snapshots`, `slm_gateway_metrics`.
+
+---
+
+## 4. Applications (`apps/`)
+
+### 4.1 `apps/web` (`@caredose/web`)
+- **Framework:** Next.js `15.2.4` App Router, Tailwind CSS, `next-intl` (`en`, `hi`, `kn` in `Asia/Kolkata` IST), Supabase SSR (`@supabase/ssr` middleware + `AuthProvider`).
 - **Routes (`src/app/[locale]/`):**
-  - `/` (`page.tsx`) — Home & shell directory
-  - `/design-system` (`design-system/page.tsx`) — Warm Clinical Clarity design system showcase
-  - `/shells/auth` — Sign-in & role entry shell (Patient/Family consent code vs. Staff/Admin work email)
-  - `/shells/family` (+ `/history`, `/notifications`, `/updates`) — Patient & family read-only portal shell (language switcher, consent & care team)
-  - `/shells/nurse` (+ `/alerts`, `/residents`, `/shift`) — Nurse & caregiver MAR log, shift residents, and alerts/holds shell
-  - `/shells/org` (+ `/alerts`, `/inventory`, `/staff`) — Organization administrator facility overview, staff shifts, inventory, and alerts shell
-  - `/shells/platform` (+ `/audit`, `/config`, `/monitoring`) — Platform super administrator tenant console, global audit, config, and monitoring shell
-- **Workspace State & Components:**
-  - `src/components/shared/`: Shell frames (`FamilyShellFrame`, `NurseShellFrame`, `OrgShellFrame`, `PlatformShellFrame`), `LocalizedStatusBadge`, `NurseConfirmDialog`, `workspace-data.ts`, and `use*Workspace.ts` hooks.
-  - Role-specific views under `src/components/{desktop,tablet,mobile,family,nurse,org,platform}/`.
+  - `/` & `/design-system` — Home & Warm Clinical Clarity showcase
+  - `/unauthorized` — Role access denial page
+  - `/shells/auth` (+ `/forgot-password`, `/reset-password`) — Login ID sign-in & mandatory first-login temporary password change
+  - `/shells/platform` — Super Admin console with live Organizations directory + Create Organization modal
+  - `/shells/platform/admins` — Super Admin **Organization Admins** console (KPI cards, search/filter/pagination, Create Admin with one-time backend-generated `ADM-XXXXXXXX` + temporary password, View/Edit/Activate-Deactivate/Reset Password)
+  - `/shells/platform/{audit,config,monitoring}` — Audit log, global `slm.enabled` kill switch, SLM & circuit-breaker metrics
+  - `/shells/nurse` (+ `/handover`, `/residents`, `/shift`, `/alerts`) — Nurse MAR, shift handover with `@media print`, expandable original notes, and graceful SLM fallback
+  - `/shells/org` (+ `/staff`, `/inventory`, `/alerts`) — Org Admin overview, handover settings, alerts, staff & inventory
+  - `/shells/family` (+ `/history`, `/updates`, `/notifications`) — Read-only family portal with org-gated, nurse-approved care updates
 
-### 3.2 `apps/api` (`@caredose/api`)
-- **Framework:** NestJS `10.4.22` modular monolith scaffold.
-- **Current Modules:** `AppModule` (`src/app.module.ts`) importing `HealthModule` (`src/health/`), exposing `/api/health`.
-- **Phase 2+ Plan:** Supabase Auth + RBAC (`super_admin`, `org_admin`, `nurse_caregiver`, `patient_family`), Supabase PostgreSQL via `pg` + parameterized SQL (no ORM) with Row-Level Security (RLS) and audit logging.
+### 4.2 `apps/api` (`@caredose/api`)
+- **Framework:** NestJS `10.4.22` (`http://localhost:3001/api`), loading `apps/api/.env` via `src/env.ts`.
+- **Auth & RBAC (`src/auth/`):**
+  - `SupabaseAuthGuard` + `RolesGuard` verifying Supabase JWTs, `organization_members.status`, and `must_change_password` enforcement
+  - `AuthController` (`POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`)
+  - `OrganizationsController` (`GET /api/organizations`, `POST /api/organizations` with `identity_vault.organization_contacts` encryption & audit)
+  - `AccountsController` (`POST /api/accounts`, `GET /api/accounts`, `GET /api/accounts/:userId`, `PATCH /api/accounts/:userId`, `PATCH /api/accounts/:userId/status`, `POST /api/accounts/:userId/reset-password`) with `identity_vault.staff_identities` encryption, compensating cleanup, and `audit.audit_events` logging
+- **Handover & Summary (`src/handover/`, `src/summary/`):**
+  - In-memory repository adapters (ready for Phase 2 Postgres swap) + `GatewayClient` calling `apps/llm-gateway`
+  - `/api/handovers/*`, `/api/summaries`, and `/api/health`
 
-### 3.3 `apps/worker` (`@caredose/worker`)
-- **Current State:** Phase 1 stub (`src/main.ts`) logging safety boundaries and running a heartbeat loop without active Redis connections.
-- **Phase 2+ Plan:** BullMQ workers backed by Redis for 4 queues:
-  - `dose-reminders`
-  - `dose-overdue-alerts`
-  - `inventory-restock`
-  - `report-generation`
+### 4.3 `apps/llm-gateway` (`@caredose/llm-gateway`) & `services/slm-inference`
+- Express + Zod isolated gateway (`GET /health`, `POST /v1/generate`, `POST /v1/summarize`, `POST /v1/handover` on port `3002`) with constant-time service-token auth, PII redaction, language/length gates, 6 output safety validators, per-org rate limiting, and circuit breaker.
+- Python 3.11 FastAPI service (`services/slm-inference`) loading `Falconsai/medical_summarization` (~60M params, English-only) with 400-token chunking and `<30`-word passthrough.
 
-### 3.4 `apps/llm-gateway` (`@caredose/llm-gateway`)
-- **Framework:** Express + Zod (`src/main.ts`), defaulting to `LLM_GATEWAY_PORT=3002`.
-- **Endpoints:**
-  - `GET /health` — Service health & safety stub metadata
-  - `POST /v1/generate` — Zod-validated (`prompt` max 2000 chars, `context` max 1000 chars) Phase 1 stub response
-- **Safety Constraint:** Explicitly prohibited from prescribing medications, diagnosing conditions, recommending doses, or making autonomous clinical decisions.
+### 4.4 `apps/worker` (`@caredose/worker`)
+- BullMQ worker (`handover-generation` repeatable shift jobs per org at `07:00`, `14:00`, `21:00` IST with retries and fallback alerting) plus 4 documented Phase 2+ stub queues (`dose-reminders`, `dose-overdue-alerts`, `inventory-restock`, `report-generation`).
 
 ---
 
-## 4. Shared Packages (`packages/`)
+## 5. Current Project Status & Next Milestones
 
-### 4.1 `packages/shared` (`@caredose/shared`)
-Built via `tsc -p tsconfig.json` into `./dist/index.js` & `./dist/index.d.ts`:
-- `design-tokens.ts` — Warm Clinical Clarity color, typography, spacing, and semantic tokens
-- `locales.ts` — Supported locales (`en`, `hi`, `kn`) and `isSupportedLocale`
-- `medication-status.ts` — Canonical 8-status vocabulary: `upcoming`, `due`, `overdue`, `administered`, `delayed`, `refused`, `not_given`, `missed`
-- `navigation.ts` — Shared portal navigation definitions
-- `roles.ts` — `super_admin`, `org_admin`, `nurse_caregiver`, `patient_family`
-- `safety.ts` — `PRODUCT_SAFETY_BOUNDARIES` constants
+### Completed
+- Warm Clinical Clarity design system (`@caredose/ui`), shared domain types (`@caredose/shared`), and 3-locale i18n (`en`, `hi`, `kn`).
+- Large Print feature completely removed; `@media print` handover sheet added.
+- End-to-end SLM handover pipeline (`services/slm-inference` → `apps/llm-gateway` → `apps/api` → `apps/worker` → `apps/web`).
+- Live Supabase Auth Login ID system, `SupabaseAuthGuard` + `must_change_password` enforcement, Super Admin Organizations provisioning, and Super Admin Organization Admins management with `identity_vault` AES-256-GCM envelope encryption and `audit.audit_events`.
 
-### 4.2 `packages/ui` (`@caredose/ui`)
-Reusable **Warm Clinical Clarity** component library (Radix UI + Tailwind CSS):
-- **Utilities & Preset:** `cn` (`lib/cn.ts`), `careDoseTailwindPreset` (`tailwind-preset.ts`), CSS variables (`styles/`)
-- **22 Components (`src/components/`):**
-  - `Badge`, `Button`, `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`), `Checkbox`, `Dialog`, `Drawer`, `DropdownMenu`, `EmptyState`, `ErrorState`, `FormField`, `IconButton`, `InformationalNotice`, `Input`, `LoadingState`, `PageHeader`, `RadioGroup`, `Select`, `StatusBadge`, `Table`, `Tabs`, `Textarea`, `Tooltip`
-
-### 4.3 `packages/config` (`@caredose/config`)
-- `eslint.base.mjs`
-- `prettier.config.mjs`
-- `tsconfig.base.json`, `tsconfig.nextjs.json`, `tsconfig.node.json`
+### Remaining for Phase 2+
+- Replace in-memory handover/audit repositories in `apps/api` with `pg` parameterized queries against `clinical.handover_*` and `audit.audit_events`.
+- Implement clinical workflows for Nurse MAR administration, Org Admin staff/resident onboarding, and Family consent management against live Supabase tables.
+- Activate the 4 remaining BullMQ queues (`dose-reminders`, `dose-overdue-alerts`, `inventory-restock`, `report-generation`).
+- Complete native-speaker review of `hi`/`kn` handover strings ([docs/i18n-review.md](docs/i18n-review.md)) and DPDP Act 2023 production hardening ([docs/slm-integration.md](docs/slm-integration.md)).
 
 ---
 
-## 5. Design Reference, Documentation & Tests
+## 6. Running Locally (macOS Note)
 
-- **`design-reference/stitch_caredose_healthcare_design_system/`:** Preserved unchanged as visual source of truth (`caredose_design_system.md` + 16 screen `code.html` exports across Auth, Patient/Family, Nurse/Caregiver, Org Admin, and Platform Super Admin).
-- **`docs/architecture-phase-1.md`:** Phase 1 scope and Phase 2+ integration roadmap.
-- **`docs/stitch-ui-audit.md`:** Detailed audit of the 16 Stitch screens, missing sticker-sheet assets, layout patterns, and remediations (locales, 8-status vocabulary, CSS-variable dark mode, responsive drawers, `>=48px` touch targets, `lucide-react` + `next/font/google`, keyboard accessibility, India context).
-- **`tests/` & Workspace Specs:**
-  - Unit: `packages/shared/src/shared.spec.ts`, `packages/ui/src/ui.spec.tsx`
-  - Integration: `tests/integration/scaffolds.spec.ts`
-  - E2E: `tests/e2e/design-system.spec.ts`
-
----
-
-## 6. Quick Start & Running Locally
-
-1. Ensure `.env` exists (`cp .env.example .env`).
-2. Install dependencies: `pnpm install`
-3. Build workspace libraries (required before `apps/web` resolves `@caredose/shared` and `@caredose/ui`):
-   ```bash
-   pnpm --filter @caredose/shared --filter @caredose/ui build
-   ```
-4. Start the web preview:
-   ```bash
-   pnpm --filter @caredose/web dev
-   ```
-5. Open in browser:
-   - Home & shell directory: `http://localhost:3000/en`
-   - Design system showcase: `http://localhost:3000/en/design-system`
-   - Hindi / Kannada: `http://localhost:3000/hi/design-system`, `http://localhost:3000/kn/design-system`
-   - Portal shells: `/en/shells/auth`, `/en/shells/family`, `/en/shells/nurse`, `/en/shells/org`, `/en/shells/platform`
+- If Node.js encounters `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` when calling Supabase over HTTPS, set `NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem` when starting `apps/web` and `apps/api`.
+- Current dev ports: Web (`http://localhost:3002`), API (`http://localhost:3001/api`), LLM Gateway (`http://127.0.0.1:3002` or configured port), SLM Inference (`http://127.0.0.1:8081`), Redis (`127.0.0.1:6379`).
