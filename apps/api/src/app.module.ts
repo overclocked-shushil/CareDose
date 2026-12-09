@@ -3,6 +3,8 @@ import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { HandoverModule } from './handover/handover.module';
 import { HealthModule } from './health/health.module';
+import { NurseModule } from './nurse/nurse.module';
+import { PatientPortalModule } from './patient-portal/patient-portal.module';
 import { PeopleModule } from './people/people.module';
 import { SummaryModule } from './summary/summary.module';
 
@@ -14,13 +16,22 @@ class AppController {
       status: 'ok',
       service: 'caredose-api',
       health: '/api/health',
-      endpoints: ['/api/health', '/api/handovers', '/api/summaries'],
+      endpoints: ['/api/health', '/api/handovers', '/api/summaries', '/api/nurse', '/api/patient'],
     };
   }
 }
 
 @Module({
-  imports: [AuditModule, AuthModule, HealthModule, HandoverModule, PeopleModule, SummaryModule],
+  imports: [
+    AuditModule,
+    AuthModule,
+    HealthModule,
+    HandoverModule,
+    NurseModule,
+    PatientPortalModule,
+    PeopleModule,
+    SummaryModule,
+  ],
   controllers: [AppController],
 })
 export class AppModule {}
