@@ -147,3 +147,57 @@ export function decryptStaffContact(row: {
     mobileNumber: mobileBuf ? aesGcmDecrypt(mobileBuf, dek).toString('utf8') : null,
   };
 }
+
+export interface EncryptedVaultEnvelope<K extends string> {
+  encrypted: Record<K, string | null>;
+  dekWrappedHex: string;
+  encryptionKeyId: string;
+  encryptionKeyVersion: number;
+  encryptionAlg: 'aes-256-gcm';
+}
+
+export function encryptVaultFields<K extends string>(
+  fields: Record<K, string | null | undefined>,
+): EncryptedVaultEnvelope<K> {
+  const { key: kek, keyId, version } = getMasterKek();
+  const dek = randomBytes(32);
+  const dekWrapped = aesGcmEncrypt(dek, kek);
+
+  const encrypted = {} as Record<K, string | null>;
+  for (const key of Object.keys(fields) as K[]) {
+    const raw = fields[key];
+    const trimmed = typeof raw === 'string' ? raw.trim() : '';
+    encrypted[key] = trimmed.length > 0 ? toPgByteaHex(aesGcmEncrypt(Buffer.from(trimmed, 'utf8'), dek)) : null;
+  }
+
+  return {
+    encrypted,
+    dekWrappedHex: toPgByteaHex(dekWrapped),
+    encryptionKeyId: keyId,
+    encryptionKeyVersion: version,
+    encryptionAlg: 'aes-256-gcm',
+  };
+}
+
+export function decryptVaultFields<K extends string>(
+  fields: Record<K, string | Buffer | null | undefined>,
+  dekWrapped: string | Buffer,
+): Record<K, string | null> {
+  const { key: kek } = getMasterKek();
+  const dekWrappedBuf = fromPgByteaHex(dekWrapped);
+  const out = {} as Record<K, string | null>;
+
+  if (!dekWrappedBuf) {
+    for (const key of Object.keys(fields) as K[]) {
+      out[key] = null;
+    }
+    return out;
+  }
+
+  const dek = aesGcmDecrypt(dekWrappedBuf, kek);
+  for (const key of Object.keys(fields) as K[]) {
+    const buf = fromPgByteaHex(fields[key]);
+    out[key] = buf ? aesGcmDecrypt(buf, dek).toString('utf8') : null;
+  }
+  return out;
+}
