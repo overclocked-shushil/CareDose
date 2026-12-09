@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -25,13 +25,29 @@ import {
 import {
   SHIFT_WINDOW_VALUES,
   formatOrganizationDateTime,
+  type HandoverDraft,
   type HandoverEntry,
   type Locale,
   type ShiftWindow,
 } from '@caredose/shared';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { handoverStore, useHandoverStore } from '@/components/shared/handover-store';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { CheckCircle2, ChevronDown, ChevronUp, Edit3, Printer, Sparkles } from 'lucide-react';
+
+function getApiBaseUrl(): string {
+  return (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
+}
+
+async function getBearerToken(): Promise<string | null> {
+  if (!isSupabaseConfigured()) return null;
+  const supabase = createBrowserSupabaseClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.access_token ?? null;
+}
 
 export function NurseHandoverView() {
   const t = useTranslations('handover');
@@ -39,7 +55,10 @@ export function NurseHandoverView() {
   const searchParams = useSearchParams();
   const slmDownParam = searchParams.get('slmDown') === '1';
 
-  const { drafts } = useHandoverStore();
+  const localStore = useHandoverStore();
+  const [apiDrafts, setApiDrafts] = useState<HandoverDraft[] | null>(null);
+  const [usingLiveApi, setUsingLiveApi] = useState(false);
+
   const [selectedShift, setSelectedShift] = useState<ShiftWindow>('morning_afternoon');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -48,6 +67,28 @@ export function NurseHandoverView() {
   const [editText, setEditText] = useState('');
   const [confirmMode, setConfirmMode] = useState<'review' | 'acknowledge' | null>(null);
 
+  const loadFromApi = useCallback(async () => {
+    if (slmDownParam) return;
+    try {
+      const token = await getBearerToken();
+      if (!token) return;
+      const res = await fetch(`${getApiBaseUrl()}/api/handovers`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as HandoverDraft[];
+      setApiDrafts(data);
+      setUsingLiveApi(true);
+    } catch {
+      // Standalone preview fallback when API is offline
+    }
+  }, [slmDownParam]);
+
+  useEffect(() => {
+    void loadFromApi();
+  }, [loadFromApi]);
+
+  const drafts = usingLiveApi && apiDrafts !== null ? apiDrafts : localStore.drafts;
   const activeDraft = drafts[0] ?? null;
   const previousDrafts = drafts.slice(1);
 
@@ -68,11 +109,31 @@ export function NurseHandoverView() {
     );
   }, [activeDraft]);
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     setErrorMsg(null);
     setLoading(true);
     try {
+      if (!slmDownParam) {
+        const token = await getBearerToken();
+        if (token) {
+          const res = await fetch(`${getApiBaseUrl()}/api/handovers/generate`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ shiftWindow: selectedShift }),
+          });
+          if (res.ok) {
+            setUsingLiveApi(true);
+            await loadFromApi();
+            setExpandedOriginals({});
+            return;
+          }
+        }
+      }
       handoverStore.generateDraft(selectedShift, { slmDown: slmDownParam });
+      setUsingLiveApi(false);
       setExpandedOriginals({});
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Generation failed');
@@ -90,14 +151,54 @@ export function NurseHandoverView() {
     setEditText(entry.observationSummary ?? entry.originalObservations ?? '');
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!activeDraft || !editingEntry) return;
+    if (usingLiveApi) {
+      const token = await getBearerToken();
+      if (token) {
+        await fetch(`${getApiBaseUrl()}/api/handovers/${activeDraft.id}/review`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            entries: [
+              {
+                residentId: editingEntry.residentId,
+                observationSummary: editText,
+              },
+            ],
+          }),
+        });
+        await loadFromApi();
+        setEditingEntry(null);
+        return;
+      }
+    }
     handoverStore.editEntry(activeDraft.id, editingEntry.residentId, editText);
     setEditingEntry(null);
   };
 
-  const handleConfirmAction = () => {
+  const handleConfirmAction = async () => {
     if (!activeDraft) return;
+    if (usingLiveApi) {
+      const token = await getBearerToken();
+      if (token) {
+        const endpoint = confirmMode === 'review' ? 'review' : 'acknowledge';
+        await fetch(`${getApiBaseUrl()}/api/handovers/${activeDraft.id}/${endpoint}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({}),
+        });
+        await loadFromApi();
+        setConfirmMode(null);
+        return;
+      }
+    }
     if (confirmMode === 'review') {
       handoverStore.reviewDraft(activeDraft.id);
     } else if (confirmMode === 'acknowledge') {
@@ -129,7 +230,7 @@ export function NurseHandoverView() {
           <Button
             variant="primary"
             data-testid="generate-handover-btn"
-            onClick={handleGenerate}
+            onClick={() => void handleGenerate()}
             leadingIcon={<Sparkles className="w-4 h-4" />}
           >
             {t('generateNow')}
@@ -149,7 +250,7 @@ export function NurseHandoverView() {
           title="Unable to generate handover"
           description={errorMsg}
           action={
-            <Button variant="outline" onClick={handleGenerate}>
+            <Button variant="outline" onClick={() => void handleGenerate()}>
               Retry
             </Button>
           }
@@ -172,7 +273,7 @@ export function NurseHandoverView() {
           title={t('emptyTitle')}
           description={t('emptyDescription')}
           action={
-            <Button variant="primary" onClick={handleGenerate}>
+            <Button variant="primary" onClick={() => void handleGenerate()}>
               {t('generateNow')}
             </Button>
           }
@@ -385,7 +486,7 @@ export function NurseHandoverView() {
             <Button variant="outline" onClick={() => setEditingEntry(null)}>
               {t('cancel')}
             </Button>
-            <Button variant="primary" onClick={handleSaveEdit}>
+            <Button variant="primary" onClick={() => void handleSaveEdit()}>
               {t('saveEdit')}
             </Button>
           </DialogFooter>
@@ -409,7 +510,7 @@ export function NurseHandoverView() {
             <Button
               variant="primary"
               data-testid="confirm-handover-action"
-              onClick={handleConfirmAction}
+              onClick={() => void handleConfirmAction()}
             >
               {confirmMode === 'review' ? t('markReviewed') : t('acknowledge')}
             </Button>
