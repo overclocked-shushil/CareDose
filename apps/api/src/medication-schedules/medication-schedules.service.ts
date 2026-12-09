@@ -1,14 +1,25 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth-context';
 import { decryptVaultFields } from '../auth/identity-vault.crypto';
 import { getSupabaseAdminClient } from '../auth/supabase-admin';
 import { maskHealthId } from '../people/health-id';
+import { TwilioSmsService } from '../reminders/twilio-sms.service';
+
+export const DEMO_NURSE_ALERT_SMS_BODY = 'Alert!! You have to give medicine to patients';
+const NURSE_CAREGIVER_ROLES = [
+  'registered_nurse',
+  'senior_nurse',
+  'caregiver',
+  'nursing_assistant',
+] as const;
 
 const ALLOWED_WINDOWS = ['Morning', 'Afternoon', 'Evening'] as const;
 type ScheduleWindow = (typeof ALLOWED_WINDOWS)[number];
@@ -119,6 +130,10 @@ function requireNonEmpty(value: string | undefined, fieldName: string): string {
 
 @Injectable()
 export class MedicationSchedulesService {
+  private readonly demoAlertInFlight = new Set<string>();
+
+  constructor(@Optional() private readonly twilio: TwilioSmsService = new TwilioSmsService()) {}
+
   private requireOrgId(auth: AuthContext): string {
     if (!auth.organizationId) {
       throw new ForbiddenException('Organization context is required');
@@ -682,5 +697,188 @@ export class MedicationSchedulesService {
 
     const residentMap = await this.resolveResidentNames(orgId, [row.health_id]);
     return this.mapScheduleRow(row, residentMap.get(row.health_id));
+  }
+
+  private normalizeRecipientMobile(raw: string | null | undefined): string | null {
+    const cleaned = (raw ?? '').replace(/[\s()-]/g, '').trim();
+    if (/^\+\d{10,15}$/.test(cleaned)) {
+      return cleaned;
+    }
+    if (/^[6-9]\d{9}$/.test(cleaned)) {
+      return `+91${cleaned}`;
+    }
+    if (/^91[6-9]\d{9}$/.test(cleaned)) {
+      return `+${cleaned}`;
+    }
+    return null;
+  }
+
+  async getDemoAlertRecipientCount(auth: AuthContext): Promise<{
+    count: number;
+    twilioEnabled: boolean;
+  }> {
+    const orgId = this.requireOrgId(auth);
+    const supabase = getSupabaseAdminClient();
+    const { count, error } = await supabase
+      .schema('public')
+      .from('organization_staff')
+      .select('id', { count: 'exact', head: true })
+      .eq('org_id', orgId)
+      .eq('employment_status', 'active')
+      .in('staff_role', [...NURSE_CAREGIVER_ROLES])
+      .not('user_id', 'is', null);
+
+    if (error) {
+      throw new InternalServerErrorException(`Failed to count active nurses: ${error.message}`);
+    }
+
+    return {
+      count: count ?? 0,
+      twilioEnabled: this.twilio.isConfigured(),
+    };
+  }
+
+  async sendDemoNurseAlert(auth: AuthContext): Promise<{
+    twilioEnabled: boolean;
+    totalRecipients: number;
+    sent: number;
+    failed: number;
+    skipped: number;
+    message: string;
+  }> {
+    const orgId = this.requireOrgId(auth);
+    if (this.demoAlertInFlight.has(orgId)) {
+      throw new ConflictException(
+        'A demo SMS alert is already being sent for this organization.',
+      );
+    }
+
+    this.demoAlertInFlight.add(orgId);
+    try {
+      const supabase = getSupabaseAdminClient();
+      const { data: staffRows, error: staffError } = await supabase
+        .schema('public')
+        .from('organization_staff')
+        .select('id, user_id')
+        .eq('org_id', orgId)
+        .eq('employment_status', 'active')
+        .in('staff_role', [...NURSE_CAREGIVER_ROLES])
+        .not('user_id', 'is', null);
+
+      if (staffError) {
+        throw new InternalServerErrorException(
+          `Failed to load active nurses: ${staffError.message}`,
+        );
+      }
+
+      const activeStaff = (staffRows ?? []) as Array<{ id: string; user_id: string }>;
+      const totalRecipients = activeStaff.length;
+
+      if (process.env.TWILIO_ENABLED === 'false' || !this.twilio.isConfigured()) {
+        return {
+          twilioEnabled: false,
+          totalRecipients,
+          sent: 0,
+          failed: 0,
+          skipped: totalRecipients,
+          message: 'Twilio SMS sending is disabled or not configured.',
+        };
+      }
+
+      if (totalRecipients === 0) {
+        return {
+          twilioEnabled: true,
+          totalRecipients: 0,
+          sent: 0,
+          failed: 0,
+          skipped: 0,
+          message: 'No active nurses or caregivers found in this organization.',
+        };
+      }
+
+      const userIds = activeStaff.map((s) => s.user_id);
+      const { data: vaultRows, error: vaultError } = await supabase
+        .schema('identity_vault')
+        .from('staff_identities')
+        .select('user_id, mobile_enc, dek_wrapped')
+        .eq('organization_id', orgId)
+        .in('user_id', userIds);
+
+      if (vaultError) {
+        throw new InternalServerErrorException(
+          `Failed to load staff identity records: ${vaultError.message}`,
+        );
+      }
+
+      const mobileByUserId = new Map<string, string>();
+      for (const row of (vaultRows ?? []) as Array<{
+        user_id: string;
+        mobile_enc: string | Buffer | null;
+        dek_wrapped: string | Buffer;
+      }>) {
+        if (!row.mobile_enc) continue;
+        try {
+          const dec = decryptVaultFields({ mobile: row.mobile_enc }, row.dek_wrapped);
+          const normalized = this.normalizeRecipientMobile(dec.mobile);
+          if (normalized) {
+            mobileByUserId.set(row.user_id, normalized);
+          }
+        } catch {
+          // Unreadable identity vault entry counts as skipped.
+        }
+      }
+
+      let sent = 0;
+      let failed = 0;
+      let skipped = 0;
+
+      for (const staff of activeStaff) {
+        const mobile = mobileByUserId.get(staff.user_id);
+        if (!mobile) {
+          skipped += 1;
+          continue;
+        }
+        const smsRes = await this.twilio.sendSms(mobile, DEMO_NURSE_ALERT_SMS_BODY);
+        if (smsRes.sent) {
+          sent += 1;
+        } else if (smsRes.skipped) {
+          skipped += 1;
+        } else {
+          failed += 1;
+        }
+      }
+
+      await supabase
+        .schema('audit')
+        .from('audit_events')
+        .insert({
+          event_type: 'medication_alert.demo_sms_triggered',
+          category: 'Administrative Events',
+          actor_id: auth.userId,
+          actor_role: auth.role,
+          organization_id: orgId,
+          resource_type: 'Organization',
+          resource_id: orgId,
+          outcome: failed > 0 && sent === 0 ? 'Failure' : 'Success',
+          metadata: {
+            totalRecipients,
+            sent,
+            failed,
+            skipped,
+          },
+        })
+        .then(() => undefined, () => undefined);
+
+      return {
+        twilioEnabled: true,
+        totalRecipients,
+        sent,
+        failed,
+        skipped,
+        message: `Demo SMS alert processed: ${sent} sent, ${failed} failed, ${skipped} skipped.`,
+      };
+    } finally {
+      this.demoAlertInFlight.delete(orgId);
+    }
   }
 }

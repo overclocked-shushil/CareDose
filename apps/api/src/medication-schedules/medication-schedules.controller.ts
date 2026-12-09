@@ -36,6 +36,16 @@ export class MedicationSchedulesController {
     return this.reminderService.processDueReminders();
   }
 
+  @Get('demo-alert/recipients-count')
+  getDemoAlertRecipientCount(@CurrentAuth() auth: AuthContext) {
+    return this.schedulesService.getDemoAlertRecipientCount(auth);
+  }
+
+  @Post('demo-alert')
+  sendDemoNurseAlert(@CurrentAuth() auth: AuthContext) {
+    return this.schedulesService.sendDemoNurseAlert(auth);
+  }
+
   @Get()
   listSchedules(
     @CurrentAuth() auth: AuthContext,

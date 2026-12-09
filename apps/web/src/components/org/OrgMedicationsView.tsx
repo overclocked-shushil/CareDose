@@ -22,7 +22,7 @@ import {
   LoadingState,
 } from '@caredose/ui';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import { CheckCircle2, Edit3, Eye, Pill, Plus, Power, RefreshCw, Search } from 'lucide-react';
+import { BellRing, CheckCircle2, Edit3, Eye, Pill, Plus, Power, RefreshCw, Search } from 'lucide-react';
 
 type ScheduleWindow = 'Morning' | 'Afternoon' | 'Evening';
 
@@ -158,6 +158,19 @@ export function OrgMedicationsView() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const [demoDialogOpen, setDemoDialogOpen] = useState(false);
+  const [demoRecipientCount, setDemoRecipientCount] = useState<number | null>(null);
+  const [demoSending, setDemoSending] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+  const [demoResult, setDemoResult] = useState<{
+    twilioEnabled: boolean;
+    totalRecipients: number;
+    sent: number;
+    failed: number;
+    skipped: number;
+    message: string;
+  } | null>(null);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -218,6 +231,51 @@ export function OrgMedicationsView() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const openDemoAlertDialog = async () => {
+    setDemoError(null);
+    setDemoResult(null);
+    setDemoDialogOpen(true);
+    setDemoRecipientCount(null);
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const res = await fetch(
+        `${getApiBaseUrl()}/api/medication-schedules/demo-alert/recipients-count`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (res.ok) {
+        const json = (await res.json()) as { count?: number };
+        setDemoRecipientCount(json.count ?? 0);
+      }
+    } catch {
+      setDemoRecipientCount(null);
+    }
+  };
+
+  const handleConfirmDemoAlert = async () => {
+    if (demoSending) return;
+    setDemoSending(true);
+    setDemoError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Authentication session required');
+      const res = await fetch(`${getApiBaseUrl()}/api/medication-schedules/demo-alert`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.message || `Failed to send demo alert (${res.status})`);
+      }
+      setDemoResult(json);
+      setDemoDialogOpen(false);
+    } catch (err) {
+      setDemoError(err instanceof Error ? err.message : 'Failed to send demo SMS alert');
+    } finally {
+      setDemoSending(false);
+    }
+  };
 
   const openCreate = () => {
     setForm(INITIAL_FORM());
@@ -428,7 +486,7 @@ export function OrgMedicationsView() {
             Record documented medication schedules for active residents so assigned nurses see them in MAR.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="compact"
@@ -436,6 +494,15 @@ export function OrgMedicationsView() {
             leadingIcon={<RefreshCw className="w-3.5 h-3.5" />}
           >
             Refresh
+          </Button>
+          <Button
+            variant="secondary"
+            size="compact"
+            disabled={demoSending}
+            onClick={() => void openDemoAlertDialog()}
+            leadingIcon={<BellRing className="w-3.5 h-3.5" />}
+          >
+            Trigger Demo Alert
           </Button>
           <Button
             variant="primary"
@@ -462,6 +529,32 @@ export function OrgMedicationsView() {
           <button
             type="button"
             onClick={() => setBanner(null)}
+            className="text-on-surface-variant hover:text-on-surface"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {demoResult && (
+        <div
+          role={demoResult.twilioEnabled ? 'status' : 'alert'}
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-xs ${
+            demoResult.twilioEnabled
+              ? 'border-success/30 bg-success/10 text-on-surface'
+              : 'border-warning/30 bg-warning/10 text-on-surface'
+          }`}
+        >
+          <div className="space-y-0.5">
+            <p className="font-semibold">{demoResult.message}</p>
+            <p className="text-on-surface-variant">
+              Successfully sent: <strong>{demoResult.sent}</strong> · Failed:{' '}
+              <strong>{demoResult.failed}</strong> · Skipped: <strong>{demoResult.skipped}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDemoResult(null)}
             className="text-on-surface-variant hover:text-on-surface"
           >
             Dismiss
@@ -962,6 +1055,55 @@ export function OrgMedicationsView() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetailTarget(null)}>
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Demo SMS Alert Confirmation Dialog */}
+      <Dialog
+        open={demoDialogOpen}
+        onOpenChange={(open) => {
+          if (!open && !demoSending) setDemoDialogOpen(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Send Demo Alert?</DialogTitle>
+            <DialogDescription>
+              This will send an SMS alert to all active nurses and caregivers in this organization.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2 text-xs">
+            <p className="text-on-surface">
+              <strong>Recipients:</strong>{' '}
+              {demoRecipientCount === null
+                ? 'Loading active nurses and caregivers...'
+                : `${demoRecipientCount} active nurse(s) / caregiver(s)`}
+            </p>
+            {demoError && (
+              <div
+                role="alert"
+                className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-error"
+              >
+                {demoError}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={demoSending}
+              onClick={() => setDemoDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={demoSending}
+              onClick={() => void handleConfirmDemoAlert()}
+            >
+              {demoSending ? 'Sending...' : 'Confirm & Send'}
             </Button>
           </DialogFooter>
         </DialogContent>
