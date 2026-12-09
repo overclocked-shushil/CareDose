@@ -139,7 +139,7 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
           roleLabel={t('adminRole')}
           roleBadgeVariant="primary"
           title={t('heading')}
-          subtitle={t('subtitle')}
+          subtitle={auth?.organizationName ? orgName : t('subtitle')}
           footerPrimary={adminName}
           footerSecondary={orgName}
           navItems={tabletNavItems}
@@ -156,7 +156,7 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
           roleLabel={t('adminRole')}
           roleBadgeVariant="primary"
           title={t('heading')}
-          subtitle={t('subtitle')}
+          subtitle={auth?.organizationName ? orgName : t('subtitle')}
           footerPrimary={adminName}
           footerSecondary={orgName}
           navItems={desktopNavItems}
