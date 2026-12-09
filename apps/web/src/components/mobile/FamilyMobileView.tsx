@@ -16,9 +16,13 @@ export function FamilyMobileView({ state }: { state: FamilyWorkspaceState }) {
       <Card variant="featured">
         <CardContent className="pt-4">
           <div className="space-y-1">
-            <p className="font-semibold font-heading text-on-primary-container">Patient Name</p>
+            <p className="font-semibold font-heading text-on-primary-container">
+              {state.patientProfile?.displayName ?? 'Patient Record'}
+            </p>
             <p className="text-xs text-on-primary-container/80">
-              Room / Bed · Prescribing Clinician
+              {state.patientProfile
+                ? `${state.patientProfile.roomBed} · ${state.patientProfile.maskedHealthId}`
+                : 'Authorized patient summary'}
             </p>
           </div>
           <div className="mt-3 pt-3 border-t border-on-primary-container/20 grid grid-cols-3 gap-2 text-center">

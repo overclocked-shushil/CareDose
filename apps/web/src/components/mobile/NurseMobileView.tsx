@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, Button, Card, CardContent, Input } from '@caredose/ui';
+import { Badge, Button, Card, CardContent, ErrorState, Input, LoadingState } from '@caredose/ui';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import type { NurseWorkspaceState } from '@/components/shared/useNurseWorkspace';
 import {
@@ -15,6 +15,24 @@ import {
 
 export function NurseMobileView({ state }: { state: NurseWorkspaceState }) {
   const [completedOpen, setCompletedOpen] = useState(false);
+
+  if (state.loading) {
+    return <LoadingState label="Loading MAR schedule..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load MAR schedule"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">

@@ -6,7 +6,9 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  ErrorState,
   Input,
+  LoadingState,
 } from '@caredose/ui';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { Link } from '@/i18n/routing';
@@ -14,6 +16,23 @@ import type { NurseWorkspaceState } from '@/components/shared/useNurseWorkspace'
 import { AlertTriangle, CheckCircle, Clock, Search } from 'lucide-react';
 
 export function NurseDesktopView({ state }: { state: NurseWorkspaceState }) {
+  if (state.loading) {
+    return <LoadingState label="Loading MAR schedule..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load MAR schedule"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
   return (
     <div className="space-y-6">
       {/* 4-column KPI strip */}

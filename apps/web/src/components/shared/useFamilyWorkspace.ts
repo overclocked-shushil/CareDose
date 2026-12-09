@@ -1,26 +1,81 @@
 'use client';
 
-import { createContext, createElement, useContext, useMemo, useState, type ReactNode } from 'react';
 import {
-  FAMILY_ADMIN_HISTORY_PLACEHOLDERS,
-  FAMILY_CARE_UPDATES,
-  FAMILY_CARE_UPDATES_DETAILED,
-  FAMILY_NOTIFICATIONS,
-  FAMILY_NOTIFICATIONS_DETAILED,
-  FAMILY_SCHEDULE_PLACEHOLDERS,
-  FAMILY_VITALS_PLACEHOLDERS,
-  type FamilyAdminHistoryItem,
-  type FamilyCareUpdateCategory,
-  type FamilyCareUpdateItem,
-  type FamilyHistoryStatus,
-  type FamilyNotificationCategory,
-  type FamilyNotificationItem,
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { isSupabaseConfigured } from '@/lib/supabase/config';
+import type {
+  DoseStatus,
+  FamilyAdminHistoryItem,
+  FamilyCareUpdateCategory,
+  FamilyCareUpdateItem,
+  FamilyHistoryStatus,
+  FamilyNotificationCategory,
+  FamilyNotificationItem,
 } from './workspace-data';
+
+export interface FamilyScheduleItem {
+  id: string;
+  name: string;
+  dose: string;
+  time: string;
+  prescriber: string;
+  status: DoseStatus;
+}
+
+export interface FamilyVitalItem {
+  id?: string;
+  label: string;
+  value: string;
+  time: string;
+  note: string;
+}
 
 export type FamilySection = 'today' | 'history' | 'updates' | 'alerts';
 
+export interface PatientProfileSummary {
+  displayName: string;
+  maskedHealthId: string;
+  roomBed: string;
+  assignedCaregiver: string;
+  organizationName: string;
+  accessMode: 'self' | 'family_consented';
+}
+
+function getApiBaseUrl(): string {
+  return (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
+}
+
+async function getAccessToken(): Promise<string | null> {
+  if (!isSupabaseConfigured()) return null;
+  const supabase = createBrowserSupabaseClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.access_token ?? null;
+}
+
 function useFamilyWorkspaceState() {
   const [activeSection, setActiveSection] = useState<FamilySection>('today');
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [authorized, setAuthorized] = useState<boolean>(true);
+  const [patientProfile, setPatientProfile] = useState<PatientProfileSummary | null>(null);
+
+  const [medications, setMedications] = useState<FamilyScheduleItem[]>([]);
+  const [vitals, setVitals] = useState<FamilyVitalItem[]>([]);
+  const [updates, setUpdates] = useState<Array<{ id: string; title: string; detail: string; time: string }>>([]);
+  const [historyItems, setHistoryItems] = useState<FamilyAdminHistoryItem[]>([]);
+  const [careUpdatesDetailed, setCareUpdatesDetailed] = useState<FamilyCareUpdateItem[]>([]);
+  const [notificationsDetailed, setNotificationsDetailed] = useState<FamilyNotificationItem[]>([]);
 
   // Administration History filters
   const [historySearch, setHistorySearch] = useState('');
@@ -35,10 +90,7 @@ function useFamilyWorkspaceState() {
   >('all');
   const [updateDateFilter, setUpdateDateFilter] = useState('');
 
-  // Notifications state & filters (client-side preview only)
-  const [notificationsDetailed, setNotificationsDetailed] = useState<FamilyNotificationItem[]>(
-    FAMILY_NOTIFICATIONS_DETAILED,
-  );
+  // Notifications filters
   const [notificationReadFilter, setNotificationReadFilter] = useState<'all' | 'unread' | 'read'>(
     'all',
   );
@@ -46,15 +98,79 @@ function useFamilyWorkspaceState() {
     'all' | FamilyNotificationCategory
   >('all');
 
-  const medications = FAMILY_SCHEDULE_PLACEHOLDERS;
-  const vitals = FAMILY_VITALS_PLACEHOLDERS;
-  const updates = FAMILY_CARE_UPDATES;
-  const notifications = FAMILY_NOTIFICATIONS;
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        setError('Authentication session required to load patient records.');
+        setLoading(false);
+        return;
+      }
+
+      const headers = { Authorization: `Bearer ${token}` };
+      const base = getApiBaseUrl();
+
+      const [dashRes, histRes, updRes, notifRes] = await Promise.all([
+        fetch(`${base}/api/patient/dashboard`, { headers }),
+        fetch(`${base}/api/patient/history`, { headers }),
+        fetch(`${base}/api/patient/updates`, { headers }),
+        fetch(`${base}/api/patient/notifications`, { headers }),
+      ]);
+
+      if (!dashRes.ok || !histRes.ok || !updRes.ok || !notifRes.ok) {
+        const failed = [dashRes, histRes, updRes, notifRes].find((r) => !r.ok);
+        throw new Error(`Unable to load patient portal (${failed?.status ?? 500})`);
+      }
+
+      const [dashJson, histJson, updJson, notifJson] = await Promise.all([
+        dashRes.json(),
+        histRes.json(),
+        updRes.json(),
+        notifRes.json(),
+      ]);
+
+      setAuthorized(Boolean(dashJson.authorized));
+      setPatientProfile(dashJson.patient ?? null);
+      setMedications(dashJson.medications ?? []);
+      setVitals(dashJson.vitals ?? []);
+      setUpdates(dashJson.updates ?? []);
+      setHistoryItems(histJson.items ?? []);
+      setCareUpdatesDetailed(updJson.items ?? []);
+      setNotificationsDetailed(notifJson.items ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load patient portal');
+      setMedications([]);
+      setVitals([]);
+      setUpdates([]);
+      setHistoryItems([]);
+      setCareUpdatesDetailed([]);
+      setNotificationsDetailed([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   const doneCount = medications.filter((m) => m.status === 'administered').length;
   const upcomingCount = medications.filter((m) => m.status === 'upcoming').length;
 
-  const historyItems: FamilyAdminHistoryItem[] = FAMILY_ADMIN_HISTORY_PLACEHOLDERS;
+  const notifications = useMemo(
+    () =>
+      notificationsDetailed.map((n) => ({
+        id: n.id,
+        title: n.title,
+        detail: n.detail,
+        message: n.detail,
+        time: n.dateTimeLabel,
+        read: n.read,
+      })),
+    [notificationsDetailed],
+  );
 
   const historySummary = useMemo(() => {
     return {
@@ -89,10 +205,6 @@ function useFamilyWorkspaceState() {
     setHistoryFromDate('');
     setHistoryToDate('');
   };
-
-  const careUpdatesDetailed: FamilyCareUpdateItem[] = useMemo(() => {
-    return [...FAMILY_CARE_UPDATES_DETAILED].sort((a, b) => b.isoDate.localeCompare(a.isoDate));
-  }, []);
 
   const filteredCareUpdates = useMemo(() => {
     const q = updateSearch.trim().toLowerCase();
@@ -131,17 +243,41 @@ function useFamilyWorkspaceState() {
     });
   }, [notificationsDetailed, notificationReadFilter, notificationCategoryFilter]);
 
-  const toggleNotificationRead = (id: string) => {
+  const toggleNotificationRead = async (id: string) => {
+    const target = notificationsDetailed.find((n) => n.id === id);
+    if (!target) return;
+    const nextRead = !target.read;
     setNotificationsDetailed((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: !n.read } : n)),
+      prev.map((n) => (n.id === id ? { ...n, read: nextRead } : n)),
     );
+    const token = await getAccessToken();
+    if (!token) return;
+    await fetch(`${getApiBaseUrl()}/api/patient/notifications/${id}/read`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ read: nextRead }),
+    }).catch(() => undefined);
   };
 
-  const markAllNotificationsRead = () => {
+  const markAllNotificationsRead = async () => {
     setNotificationsDetailed((prev) => prev.map((n) => ({ ...n, read: true })));
+    const token = await getAccessToken();
+    if (!token) return;
+    await fetch(`${getApiBaseUrl()}/api/patient/notifications/read-all`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }).catch(() => undefined);
   };
 
   return {
+    loading,
+    error,
+    authorized,
+    patientProfile,
+    refresh,
     activeSection,
     setActiveSection,
     medications,

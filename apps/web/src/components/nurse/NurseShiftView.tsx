@@ -1,6 +1,15 @@
 'use client';
 
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@caredose/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  ErrorState,
+  LoadingState,
+} from '@caredose/ui';
 import { Link } from '@/i18n/routing';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { useNurseWorkspace } from '@/components/shared/useNurseWorkspace';
@@ -9,46 +18,70 @@ import { Bell, Building2, CalendarClock, CheckCircle, Clock, UserCheck } from 'l
 export function NurseShiftView() {
   const state = useNurseWorkspace();
 
+  if (state.loading) {
+    return <LoadingState label="Loading shift overview..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load shift overview"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+
   const shiftMetrics = [
-    { label: 'Due Medications (Sample)', count: state.dueDoses.length, color: 'text-warning' },
+    { label: 'Due Medications', count: state.dueDoses.length, color: 'text-warning' },
     {
-      label: 'Overdue Medications (Sample)',
+      label: 'Overdue Medications',
       count: state.overdueDoses.length,
       color: 'text-error',
     },
     {
-      label: 'Recorded Summary (Sample)',
+      label: 'Recorded Summary',
       count: `${state.doneDoses.length}/${state.doses.length}`,
       color: 'text-success',
     },
-    { label: 'Pending Alerts (Sample)', count: state.alerts.length, color: 'text-primary' },
+    { label: 'Pending Alerts', count: state.alerts.length, color: 'text-primary' },
   ];
 
   const shiftDetailsCard = (
     <Card variant="tonal">
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
         <CardTitle className="text-base">Current Shift Information</CardTitle>
-        <Badge variant="primary">Sample Preview</Badge>
+        <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+          Refresh
+        </Button>
       </CardHeader>
       <CardContent className="space-y-2.5 text-sm text-on-surface-variant">
         <p className="flex items-center gap-2">
           <UserCheck className="w-4 h-4 text-primary shrink-0" aria-hidden />
           <span>
-            <strong className="text-on-surface">Assigned Caregiver:</strong> Assigned Caregiver
+            <strong className="text-on-surface">Assigned Staff:</strong>{' '}
+            {state.activeShift?.assignedStaffName ?? 'Unassigned'}
           </span>
         </p>
         <p className="flex items-center gap-2">
           <Building2 className="w-4 h-4 text-primary shrink-0" aria-hidden />
           <span>
-            <strong className="text-on-surface">Facility:</strong> Organization Name · Care Units A
-            &amp; B
+            <strong className="text-on-surface">Facility:</strong>{' '}
+            {state.organizationName || 'Organization'}
+            {state.activeShift?.assignedUnit ? ` · ${state.activeShift.assignedUnit}` : ''}
           </span>
         </p>
         <p className="flex items-center gap-2">
           <Clock className="w-4 h-4 text-primary shrink-0" aria-hidden />
           <span>
-            <strong className="text-on-surface">Active Shift:</strong> Current Shift (06:00 –
-            12:00 IST)
+            <strong className="text-on-surface">Active Shift:</strong>{' '}
+            {state.activeShift
+              ? `${state.activeShift.shiftName} (${state.activeShift.timeRange})`
+              : 'No active shift assigned'}
           </span>
         </p>
       </CardContent>
@@ -60,7 +93,7 @@ export function NurseShiftView() {
       <CardHeader className="pb-2">
         <CardTitle className="text-base flex items-center gap-2">
           <CheckCircle className="w-4 h-4 text-success" aria-hidden />
-          Administration Recording Summary (Sample Data)
+          Administration Recording Summary
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 text-xs text-on-surface-variant">

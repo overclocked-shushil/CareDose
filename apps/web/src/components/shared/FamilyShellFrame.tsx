@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { InformationalNotice } from '@caredose/ui';
+import { Button, EmptyState, ErrorState, InformationalNotice, LoadingState } from '@caredose/ui';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { usePathname } from '@/i18n/routing';
 import { DesktopLayout } from '@/layouts/DesktopLayout';
@@ -78,7 +78,26 @@ export function FamilyShellFrame({ children }: { children: ReactNode }) {
   const sharedBody = (
     <>
       <InformationalNotice title={tCommon('safetyTitle')} description={tCommon('safetyBody')} />
-      {children}
+      {state.loading ? (
+        <LoadingState label="Loading patient portal..." />
+      ) : state.error ? (
+        <ErrorState
+          title="Unable to load patient portal"
+          description={state.error}
+          action={
+            <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+              Retry
+            </Button>
+          }
+        />
+      ) : !state.authorized ? (
+        <EmptyState
+          title="No active patient authorization"
+          description="Your account is not currently linked to an active resident record or family consent."
+        />
+      ) : (
+        children
+      )}
     </>
   );
 

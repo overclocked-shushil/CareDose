@@ -7,6 +7,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  ErrorState,
+  LoadingState,
 } from '@caredose/ui';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
@@ -106,7 +108,7 @@ function AlertItemCard({
               Record
             </Button>
           ) : (
-            <Badge variant="neutral">Preview Only</Badge>
+            <Badge variant="neutral">Operational Alert</Badge>
           )}
         </div>
       </CardContent>
@@ -117,13 +119,35 @@ function AlertItemCard({
 export function NurseAlertsView() {
   const state = useNurseWorkspace();
 
+  if (state.loading) {
+    return <LoadingState label="Loading alerts..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load alerts"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+
   const previewBanner = (
-    <div className="flex items-start gap-2.5 p-3 rounded-md bg-surface-container border border-outline-variant text-xs text-on-surface-variant">
-      <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden />
-      <p>
-        Alert management preview — alert acknowledgement and resolution workflows are displayed for
-        review only and do not persist to a backend service in this phase.
-      </p>
+    <div className="flex items-center justify-between gap-2.5 p-3 rounded-md bg-surface-container border border-outline-variant text-xs text-on-surface-variant">
+      <div className="flex items-start gap-2.5">
+        <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden />
+        <p>
+          Operational alerts and scheduled medication reminders for your organization.
+        </p>
+      </div>
+      <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+        Refresh
+      </Button>
     </div>
   );
 

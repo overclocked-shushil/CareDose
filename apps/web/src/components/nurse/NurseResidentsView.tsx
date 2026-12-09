@@ -7,7 +7,10 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  EmptyState,
+  ErrorState,
   Input,
+  LoadingState,
 } from '@caredose/ui';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
@@ -130,10 +133,37 @@ export function NurseResidentsView() {
   ).length;
 
   const summaryCards = [
-    { label: 'Sample Residents', value: state.residents.length, color: 'text-primary' },
+    { label: 'Total Residents', value: state.residents.length, color: 'text-primary' },
     { label: 'Active Care', value: activeCareCount, color: 'text-primary' },
     { label: 'Follow-up Needed', value: followUpCount, color: 'text-warning' },
   ];
+
+  if (state.loading) {
+    return <LoadingState label="Loading residents..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load residents"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+
+  if (state.residents.length === 0) {
+    return (
+      <EmptyState
+        title="No residents assigned"
+        description="No active residents are currently assigned to your care scope in this organization."
+      />
+    );
+  }
 
   return (
     <DeviceAdaptiveSwitch
@@ -217,10 +247,15 @@ export function NurseResidentsView() {
           <Card variant="elevated">
             <CardHeader className="flex flex-col gap-3 pb-3">
               <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-base">Residents Directory (Sample Data)</CardTitle>
-                <Badge variant="neutral" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                  Health IDs Masked
-                </Badge>
+                <CardTitle className="text-base">Residents Directory</CardTitle>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+                    Refresh
+                  </Button>
+                  <Badge variant="neutral" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+                    Health IDs Masked
+                  </Badge>
+                </div>
               </div>
               <ResidentFilterControls
                 search={state.residentSearch}

@@ -13,10 +13,12 @@ export function FamilyDesktopView({ state }: { state: FamilyWorkspaceState }) {
           <CardContent className="pt-5 space-y-3">
             <div>
               <p className="font-semibold font-heading text-lg text-on-primary-container">
-                Patient Name
+                {state.patientProfile?.displayName ?? 'Patient Record'}
               </p>
               <p className="text-xs text-on-primary-container/80">
-                Room / Bed · Prescribing Clinician
+                {state.patientProfile
+                  ? `${state.patientProfile.roomBed} · ${state.patientProfile.maskedHealthId} · ${state.patientProfile.assignedCaregiver}`
+                  : 'Authorized patient summary'}
               </p>
             </div>
             <div className="pt-3 border-t border-on-primary-container/20 grid grid-cols-3 gap-2 text-center">

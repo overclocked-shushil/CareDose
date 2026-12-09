@@ -69,18 +69,35 @@ export function NurseHandoverView() {
 
   const loadFromApi = useCallback(async () => {
     if (slmDownParam) return;
+    if (!isSupabaseConfigured()) return;
+    setLoading(true);
     try {
       const token = await getBearerToken();
-      if (!token) return;
+      if (!token) {
+        setUsingLiveApi(true);
+        setApiDrafts([]);
+        setErrorMsg('Authentication session required to load shift handovers.');
+        return;
+      }
       const res = await fetch(`${getApiBaseUrl()}/api/handovers`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setUsingLiveApi(true);
+        setApiDrafts([]);
+        setErrorMsg(`Unable to load shift handovers (${res.status}).`);
+        return;
+      }
       const data = (await res.json()) as HandoverDraft[];
       setApiDrafts(data);
       setUsingLiveApi(true);
-    } catch {
-      // Standalone preview fallback when API is offline
+      setErrorMsg(null);
+    } catch (err) {
+      setUsingLiveApi(true);
+      setApiDrafts([]);
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to reach handover API.');
+    } finally {
+      setLoading(false);
     }
   }, [slmDownParam]);
 
