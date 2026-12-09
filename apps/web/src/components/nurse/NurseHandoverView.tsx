@@ -113,6 +113,24 @@ export function NurseHandoverView() {
     );
   }, [activeDraft]);
 
+  const hasAnySummary = useMemo(() => {
+    if (!activeDraft) return false;
+    return activeDraft.entries.some((e) => Boolean(e.observationSummary?.trim()));
+  }, [activeDraft]);
+
+  const canReviewDraft =
+    Boolean(activeDraft) &&
+    activeDraft?.status === 'draft' &&
+    allOriginalsExpanded &&
+    hasAnySummary &&
+    !hasFallbackEntry;
+
+  const canAcknowledgeDraft =
+    Boolean(activeDraft) &&
+    activeDraft?.status === 'reviewed' &&
+    hasAnySummary &&
+    !hasFallbackEntry;
+
   const handleGenerate = async () => {
     setErrorMsg(null);
     setLoading(true);
@@ -320,7 +338,7 @@ export function NurseHandoverView() {
                 <Button
                   variant="primary"
                   data-testid="mark-reviewed-btn"
-                  disabled={activeDraft.status !== 'draft' || !allOriginalsExpanded}
+                  disabled={!canReviewDraft}
                   onClick={() => setConfirmMode('review')}
                   leadingIcon={<CheckCircle2 className="w-4 h-4" />}
                 >
@@ -329,7 +347,7 @@ export function NurseHandoverView() {
                 <Button
                   variant="secondary"
                   data-testid="acknowledge-btn"
-                  disabled={activeDraft.status !== 'reviewed'}
+                  disabled={!canAcknowledgeDraft}
                   onClick={() => setConfirmMode('acknowledge')}
                 >
                   {t('acknowledge')}
@@ -347,6 +365,8 @@ export function NurseHandoverView() {
               const isExpanded = Boolean(expandedOriginals[entry.residentId]);
               const isFallback =
                 Boolean(entry.originalObservations) && entry.aiMeta?.validated === false;
+              const summaryText = entry.observationSummary?.trim() ?? '';
+              const hasSummary = Boolean(summaryText);
 
               return (
                 <Card key={entry.residentId} data-testid={`handover-card-${entry.residentId}`}>
@@ -356,7 +376,7 @@ export function NurseHandoverView() {
                         {entry.residentDisplayName} · {entry.bed}
                       </CardTitle>
                       <div className="flex flex-wrap items-center gap-2">
-                        {entry.observationSummary && (
+                        {hasSummary && !entry.humanEdited && (
                           <Badge variant={isFallback ? 'warning' : 'neutral'}>
                             {isFallback ? t('fallbackBadge') : t('aiSummaryBadge')}
                           </Badge>
@@ -368,35 +388,89 @@ export function NurseHandoverView() {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    {hasSummary && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold text-on-surface-variant">
+                          {entry.humanEdited
+                            ? `${t('humanEditedBadge')}:`
+                            : isFallback
+                              ? t('fallbackBadge')
+                              : `${t('aiSummaryBadge')}:`}
+                        </p>
+                        {isFallback && !entry.humanEdited ? (
+                          <div
+                            role="alert"
+                            className="p-3 rounded-md bg-warning/10 border border-warning/30 text-sm text-on-surface"
+                          >
+                            <p className="text-xs font-semibold text-warning mb-1">
+                              AI summary generation unavailable — original observations preserved:
+                            </p>
+                            <p>{summaryText}</p>
+                          </div>
+                        ) : (
+                          <div className="p-3 rounded-md bg-surface-container-low border border-outline-variant">
+                            <p
+                              data-testid={`ai-summary-${entry.residentId}`}
+                              className="text-sm text-on-surface whitespace-pre-line"
+                            >
+                              {summaryText}
+                            </p>
+                          </div>
+                        )}
+                        {entry.humanEdited && entry.originalAiSummary && (
+                          <div className="p-2.5 rounded-md bg-surface border border-outline-variant text-xs text-on-surface-variant">
+                            <p className="font-semibold text-on-surface mb-1">
+                              Original {t('aiSummaryBadge')}:
+                            </p>
+                            <p>{entry.originalAiSummary}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div>
                       <p className="text-xs font-medium text-on-surface-variant mb-2">
                         {t('medicationEvents')}
                       </p>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="space-y-2">
                         {entry.medicationEvents.map((ev) => (
                           <div
                             key={ev.id}
-                            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-surface-container-low border border-outline-variant text-xs"
+                            className="p-2.5 rounded-md bg-surface-container-low border border-outline-variant text-xs space-y-1"
                           >
-                            <span className="font-medium text-on-surface">
-                              {ev.medicationName} ({ev.doseLabel}) · {ev.scheduledAt}
-                            </span>
-                            <LocalizedStatusBadge status={ev.status} />
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-medium text-on-surface">
+                                {ev.medicationName} ({ev.doseLabel})
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <LocalizedStatusBadge status={ev.status} />
+                                <span className="font-mono text-[11px] text-on-surface-variant">
+                                  {formatOrganizationDateTime(
+                                    ev.recordedAt ?? ev.scheduledAt,
+                                    locale,
+                                  )}
+                                </span>
+                                {ev.recordedBy && (
+                                  <span className="text-[11px] text-on-surface-variant">
+                                    · {ev.recordedBy}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            {ev.note && (
+                              <p className="text-on-surface-variant">{ev.note}</p>
+                            )}
                           </div>
                         ))}
                       </div>
                     </div>
 
-                    {entry.originalObservations === null ? (
+                    {entry.originalObservations === null && !hasSummary ? (
                       <p className="text-sm text-on-surface-variant italic">
                         {t('noObservations')}
                       </p>
                     ) : (
                       <div className="space-y-3">
-                        <div className="p-3 rounded-md bg-surface-container-low border border-outline-variant">
-                          <p className="text-sm text-on-surface">{entry.observationSummary}</p>
-                        </div>
-
                         {entry.attentionKeywords.length > 0 && (
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs font-medium text-on-surface-variant">
@@ -414,21 +488,23 @@ export function NurseHandoverView() {
                         )}
 
                         <div className="flex flex-wrap items-center gap-2 no-print">
-                          <Button
-                            variant="outline"
-                            data-testid={`toggle-original-${entry.residentId}`}
-                            onClick={() => toggleOriginal(entry.residentId)}
-                            leadingIcon={
-                              isExpanded ? (
-                                <ChevronUp className="w-4 h-4" />
-                              ) : (
-                                <ChevronDown className="w-4 h-4" />
-                              )
-                            }
-                          >
-                            {isExpanded ? t('hideOriginal') : t('showOriginal')}
-                          </Button>
-                          {activeDraft.status === 'draft' && (
+                          {entry.originalObservations !== null && (
+                            <Button
+                              variant="outline"
+                              data-testid={`toggle-original-${entry.residentId}`}
+                              onClick={() => toggleOriginal(entry.residentId)}
+                              leadingIcon={
+                                isExpanded ? (
+                                  <ChevronUp className="w-4 h-4" />
+                                ) : (
+                                  <ChevronDown className="w-4 h-4" />
+                                )
+                              }
+                            >
+                              {isExpanded ? t('hideOriginal') : t('showOriginal')}
+                            </Button>
+                          )}
+                          {activeDraft.status === 'draft' && hasSummary && (
                             <Button
                               variant="outline"
                               data-testid={`edit-entry-${entry.residentId}`}
@@ -440,7 +516,7 @@ export function NurseHandoverView() {
                           )}
                         </div>
 
-                        {isExpanded && (
+                        {isExpanded && entry.originalObservations !== null && (
                           <div
                             data-testid={`original-note-${entry.residentId}`}
                             className="p-3 rounded-md bg-surface border border-outline-variant text-sm text-on-surface-variant"

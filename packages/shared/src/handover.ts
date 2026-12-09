@@ -24,6 +24,8 @@ export interface MedicationEventRecord {
   medicationName: string;
   doseLabel: string;
   scheduledAt: string;
+  recordedAt?: string;
+  recordedBy?: string;
   status: MedicationStatus;
   note?: string;
 }

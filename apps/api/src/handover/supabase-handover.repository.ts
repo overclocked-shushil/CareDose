@@ -100,35 +100,6 @@ export class SupabaseHandoverRepository implements HandoverRepository {
       }
     }
 
-    for (const row of (entryRows ?? []) as Array<{
-      draft_id: string;
-      health_id: string;
-      medication_events: MedicationEventRecord[];
-      deidentified_summary: string | null;
-      observation_source_hash: string | null;
-      attention_keywords: string[];
-      ai_meta: AiSummaryMeta | null;
-      human_edited: boolean;
-      original_ai_summary: string | null;
-      family_visible_text: string | null;
-    }>) {
-      const list = entriesByDraft.get(row.draft_id) ?? [];
-      list.push({
-        residentId: row.health_id,
-        bed: roomByHealthId.get(row.health_id) ?? 'Assigned Bed',
-        residentDisplayName: nameByHealthId.get(row.health_id) ?? maskHealthId(row.health_id),
-        medicationEvents: row.medication_events ?? [],
-        observationSummary: row.deidentified_summary,
-        originalObservations: null,
-        attentionKeywords: row.attention_keywords ?? [],
-        aiMeta: row.ai_meta ?? undefined,
-        humanEdited: row.human_edited,
-        originalAiSummary: row.original_ai_summary ?? undefined,
-        familyVisibleText: row.family_visible_text ?? undefined,
-      });
-      entriesByDraft.set(row.draft_id, list);
-    }
-
     for (const v of (versionRows ?? []) as Array<{
       draft_id: string;
       version: number;
@@ -148,6 +119,45 @@ export class SupabaseHandoverRepository implements HandoverRepository {
         note: v.note ?? undefined,
       });
       versionsByDraft.set(v.draft_id, list);
+    }
+
+    for (const row of (entryRows ?? []) as Array<{
+      draft_id: string;
+      health_id: string;
+      medication_events: MedicationEventRecord[];
+      deidentified_summary: string | null;
+      observation_source_hash: string | null;
+      attention_keywords: string[];
+      ai_meta: AiSummaryMeta | null;
+      human_edited: boolean;
+      original_ai_summary: string | null;
+      family_visible_text: string | null;
+    }>) {
+      const draftVersions = versionsByDraft.get(row.draft_id) ?? [];
+      const latestVersion = draftVersions[draftVersions.length - 1];
+      const versionEntry = latestVersion?.entries.find((e) => e.residentId === row.health_id);
+      const medEventNotes = (row.medication_events ?? [])
+        .map((ev) => ev.note?.trim())
+        .filter((n): n is string => Boolean(n))
+        .join(' ');
+      const resolvedOriginalObservations =
+        versionEntry?.originalObservations ?? (medEventNotes || null);
+
+      const list = entriesByDraft.get(row.draft_id) ?? [];
+      list.push({
+        residentId: row.health_id,
+        bed: roomByHealthId.get(row.health_id) ?? 'Assigned Bed',
+        residentDisplayName: nameByHealthId.get(row.health_id) ?? maskHealthId(row.health_id),
+        medicationEvents: row.medication_events ?? [],
+        observationSummary: row.deidentified_summary,
+        originalObservations: resolvedOriginalObservations,
+        attentionKeywords: row.attention_keywords ?? [],
+        aiMeta: row.ai_meta ?? undefined,
+        humanEdited: row.human_edited,
+        originalAiSummary: row.original_ai_summary ?? undefined,
+        familyVisibleText: row.family_visible_text ?? undefined,
+      });
+      entriesByDraft.set(row.draft_id, list);
     }
 
     return { entriesByDraft, versionsByDraft };
@@ -449,11 +459,12 @@ export class SupabaseHandoverRepository implements HandoverRepository {
       supabase
         .schema('clinical')
         .from('medication_administration_events')
-        .select('id, health_id, medication_name, dose_label, scheduled_at, status, operational_notes')
+        .select('id, health_id, medication_name, dose_label, scheduled_at, recorded_at, recorded_by, status, operational_notes')
         .eq('organization_id', organizationId)
         .in('health_id', healthIds)
         .gte('scheduled_at', dayStart)
-        .lte('scheduled_at', dayEnd),
+        .lte('scheduled_at', dayEnd)
+        .order('recorded_at', { ascending: false }),
     ]);
 
     const nameMap = new Map<string, string>();
@@ -477,6 +488,25 @@ export class SupabaseHandoverRepository implements HandoverRepository {
       }
     }
 
+    const staffIds = Array.from(
+      new Set(
+        ((marEvents ?? []) as Array<{ recorded_by?: string | null }>)
+          .map((ev) => ev.recorded_by)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const staffNameMap = new Map<string, string>();
+    if (staffIds.length > 0) {
+      const { data: staffProfiles } = await supabase
+        .schema('public')
+        .from('user_profiles')
+        .select('id, display_name')
+        .in('id', staffIds);
+      for (const p of (staffProfiles ?? []) as Array<{ id: string; display_name: string }>) {
+        staffNameMap.set(p.id, p.display_name);
+      }
+    }
+
     const eventsByHealth = new Map<string, MedicationEventRecord[]>();
     const notesByHealth = new Map<string, string[]>();
     for (const ev of (marEvents ?? []) as Array<{
@@ -485,6 +515,8 @@ export class SupabaseHandoverRepository implements HandoverRepository {
       medication_name: string;
       dose_label: string;
       scheduled_at: string;
+      recorded_at: string | null;
+      recorded_by: string | null;
       status: MedicationEventRecord['status'];
       operational_notes: string | null;
     }>) {
@@ -494,6 +526,8 @@ export class SupabaseHandoverRepository implements HandoverRepository {
         medicationName: ev.medication_name,
         doseLabel: ev.dose_label,
         scheduledAt: ev.scheduled_at,
+        recordedAt: ev.recorded_at ?? undefined,
+        recordedBy: ev.recorded_by ? (staffNameMap.get(ev.recorded_by) ?? 'Staff') : undefined,
         status: ev.status,
         note: ev.operational_notes ?? undefined,
       });
