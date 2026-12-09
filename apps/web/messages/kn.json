@@ -152,7 +152,18 @@
       "heading": "ಕೇಂದ್ರದ ಅವಲೋಕನ",
       "subtitle": "ಸಂಸ್ಥೆಯ ಹೆಸರು • ಪ್ರಸ್ತುತ ಶಿಫ್ಟ್",
       "statusBadge": "ಆಡಿಟ್ ಲಾಗಿಂಗ್ ಸಕ್ರಿಯ",
-      "primaryAction": "ವರದಿ ರಫ್ತು"
+      "primaryAction": "ವರದಿ ರಫ್ತು",
+      "dashboardNav": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+      "peopleManagementSection": "ಜನರ ನಿರ್ವಹಣೆ",
+      "operationsSection": "ಕಾರ್ಯಾಚರಣೆ",
+      "patientsNav": "ರೋಗಿಗಳು / ನಿವಾಸಿಗಳು",
+      "nursesNav": "ನರ್ಸ್‌ಗಳು ಮತ್ತು ಆರೈಕೆದಾರರು",
+      "staffShiftsNav": "ಸಿಬ್ಬಂದಿ ಮತ್ತು ಶಿಫ್ಟ್",
+      "inventoryNav": "ದಾಸ್ತಾನು",
+      "alertsNav": "ಎಚ್ಚರಿಕೆಗಳು",
+      "patientsShortNav": "ರೋಗಿಗಳು",
+      "nursesShortNav": "ನರ್ಸ್‌ಗಳು",
+      "shiftsShortNav": "ಶಿಫ್ಟ್"
     },
     "platform": {
       "portalLabel": "ಸೂಪರ್ ನಿರ್ವಾಹಕ ಕನ್ಸೋಲ್",

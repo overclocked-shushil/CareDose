@@ -152,7 +152,18 @@
       "heading": "Facility overview",
       "subtitle": "Organization Name • Current Shift",
       "statusBadge": "Audit logging enabled",
-      "primaryAction": "Export log"
+      "primaryAction": "Export log",
+      "dashboardNav": "Dashboard",
+      "peopleManagementSection": "People Management",
+      "operationsSection": "Operations",
+      "patientsNav": "Patients / Residents",
+      "nursesNav": "Nurses & Caregivers",
+      "staffShiftsNav": "Staff & Shifts",
+      "inventoryNav": "Inventory",
+      "alertsNav": "Alerts",
+      "patientsShortNav": "Patients",
+      "nursesShortNav": "Nurses",
+      "shiftsShortNav": "Shifts"
     },
     "platform": {
       "portalLabel": "Super Admin Console",

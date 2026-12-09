@@ -152,7 +152,18 @@
       "heading": "सुविधा अवलोकन",
       "subtitle": "संस्था का नाम • वर्तमान शिफ्ट",
       "statusBadge": "ऑडिट लॉगिंग सक्रिय",
-      "primaryAction": "लॉग निर्यात करें"
+      "primaryAction": "लॉग निर्यात करें",
+      "dashboardNav": "डैशबोर्ड",
+      "peopleManagementSection": "लोग प्रबंधन",
+      "operationsSection": "संचालन",
+      "patientsNav": "रोगी / निवासी",
+      "nursesNav": "नर्स और देखभालकर्ता",
+      "staffShiftsNav": "स्टाफ़ और शिफ्ट",
+      "inventoryNav": "इन्वेंटरी",
+      "alertsNav": "अलर्ट",
+      "patientsShortNav": "रोगी",
+      "nursesShortNav": "नर्स",
+      "shiftsShortNav": "शिफ्ट"
     },
     "platform": {
       "portalLabel": "सुपर एडमिन कंसोल",

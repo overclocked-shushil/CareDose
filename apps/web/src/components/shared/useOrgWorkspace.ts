@@ -1,6 +1,15 @@
 'use client';
 
-import { createContext, createElement, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import {
   ORG_ALERTS_PLACEHOLDERS,
   ORG_INVENTORY_DETAILED_PLACEHOLDERS,
@@ -17,18 +26,69 @@ import {
   type OrgStaffMemberItem,
 } from './workspace-data';
 
-export type OrgSection = 'overview' | 'staff' | 'inventory' | 'alerts';
+export type OrgSection = 'overview' | 'patients' | 'nurses' | 'staff' | 'inventory' | 'alerts';
 
 function useOrgWorkspaceState() {
   const [activeSection, setActiveSection] = useState<OrgSection>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | DoseStatus>('all');
 
-  // Staff & Shifts state
+  // Staff & Shifts state (connected to live /api/staff records when authenticated)
   const [staffMembers, setStaffMembers] = useState<OrgStaffMemberItem[]>(
     ORG_STAFF_MEMBERS_PLACEHOLDERS,
   );
   const [shiftSlots] = useState<OrgShiftSlotItem[]>(ORG_SHIFT_SLOTS_PLACEHOLDERS);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const supabase = createBrowserSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.access_token) return;
+        const base = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001').replace(
+          /\/+$/,
+          '',
+        );
+        const res = await fetch(`${base}/api/staff?pageSize=50`, {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          items: Array<{
+            id: string;
+            fullName: string;
+            staffRole: string;
+            employmentStatus: string;
+            assignedShift: string;
+          }>;
+        };
+        if (data.items.length > 0 && active) {
+          setStaffMembers(
+            data.items.map((item) => ({
+              id: item.id,
+              name: item.fullName,
+              role:
+                item.staffRole === 'registered_nurse' || item.staffRole === 'senior_nurse'
+                  ? 'Nurse / Caregiver'
+                  : 'Care Aide',
+              assignedUnit: 'General Care',
+              shiftWindow: item.assignedShift,
+              dutyStatus: item.employmentStatus === 'active' ? 'On Shift' : 'Off Duty',
+              staffStatus: item.employmentStatus === 'active' ? 'Active' : 'Inactive',
+            })),
+          );
+        }
+      } catch {
+        // Keep preview fallback if API is unreachable
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
   const [staffSearch, setStaffSearch] = useState('');
   const [staffStatusFilter, setStaffStatusFilter] = useState<'all' | 'Active' | 'Inactive'>('all');
 

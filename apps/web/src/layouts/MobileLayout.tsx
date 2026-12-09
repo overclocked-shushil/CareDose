@@ -12,6 +12,7 @@ export interface NavItem {
   icon: LucideIcon;
   badgeCount?: number;
   href?: string;
+  section?: string;
 }
 
 export interface MobileLayoutProps {

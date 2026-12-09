@@ -62,7 +62,9 @@ export function DesktopLayout({
         </div>
 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label={navAriaLabel}>
-          {navItems.map(({ id, label, icon: Icon, badgeCount, href }) => {
+          {navItems.map(({ id, label, icon: Icon, badgeCount, href, section }, idx) => {
+            const prevSection = idx > 0 ? navItems[idx - 1]?.section : undefined;
+            const showSectionHeader = Boolean(section && section !== prevSection);
             const active = id === activeNavId;
             const itemClassName = `w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md text-sm font-medium min-h-[44px] transition-colors ${
               active
@@ -81,23 +83,17 @@ export function DesktopLayout({
               </>
             );
 
-            if (href) {
-              return (
-                <Link
-                  key={id}
-                  href={href}
-                  onClick={() => onNavChange?.(id)}
-                  className={itemClassName}
-                  aria-current={active ? 'page' : undefined}
-                >
-                  {content}
-                </Link>
-              );
-            }
-
-            return (
+            const navElement = href ? (
+              <Link
+                href={href}
+                onClick={() => onNavChange?.(id)}
+                className={itemClassName}
+                aria-current={active ? 'page' : undefined}
+              >
+                {content}
+              </Link>
+            ) : (
               <button
-                key={id}
                 type="button"
                 onClick={() => onNavChange?.(id)}
                 className={itemClassName}
@@ -105,6 +101,17 @@ export function DesktopLayout({
               >
                 {content}
               </button>
+            );
+
+            return (
+              <div key={id}>
+                {showSectionHeader && (
+                  <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                    {section}
+                  </p>
+                )}
+                {navElement}
+              </div>
             );
           })}
         </nav>

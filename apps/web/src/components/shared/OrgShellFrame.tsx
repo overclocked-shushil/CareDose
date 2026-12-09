@@ -10,9 +10,11 @@ import { TabletLayout } from '@/layouts/TabletLayout';
 import { MobileLayout, type NavItem } from '@/layouts/MobileLayout';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { useOrgWorkspace, type OrgSection } from '@/components/shared/useOrgWorkspace';
-import { Bell, Home, Package, Users } from 'lucide-react';
+import { Bell, CalendarClock, Home, Package, Stethoscope, UserRound, Users } from 'lucide-react';
 
 function resolveActiveSection(pathname: string): OrgSection {
+  if (pathname.startsWith('/shells/org/patients')) return 'patients';
+  if (pathname.startsWith('/shells/org/nurses')) return 'nurses';
   if (pathname.startsWith('/shells/org/staff')) return 'staff';
   if (pathname.startsWith('/shells/org/inventory')) return 'inventory';
   if (pathname.startsWith('/shells/org/alerts')) return 'alerts';
@@ -32,25 +34,54 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
   const activeSection = resolveActiveSection(pathname);
 
   const desktopNavItems: NavItem[] = [
-    { id: 'overview', label: 'Dashboard', icon: Home, href: '/shells/org' },
-    { id: 'staff', label: 'Staff & Shifts', icon: Users, href: '/shells/org/staff' },
-    { id: 'inventory', label: 'Inventory', icon: Package, href: '/shells/org/inventory' },
+    { id: 'overview', label: t('dashboardNav'), icon: Home, href: '/shells/org' },
+    {
+      id: 'patients',
+      label: t('patientsNav'),
+      icon: UserRound,
+      href: '/shells/org/patients',
+      section: t('peopleManagementSection'),
+    },
+    {
+      id: 'nurses',
+      label: t('nursesNav'),
+      icon: Stethoscope,
+      href: '/shells/org/nurses',
+      section: t('peopleManagementSection'),
+    },
+    {
+      id: 'staff',
+      label: t('staffShiftsNav'),
+      icon: CalendarClock,
+      href: '/shells/org/staff',
+      section: t('operationsSection'),
+    },
+    {
+      id: 'inventory',
+      label: t('inventoryNav'),
+      icon: Package,
+      href: '/shells/org/inventory',
+      section: t('operationsSection'),
+    },
     {
       id: 'alerts',
-      label: 'Alerts',
+      label: t('alertsNav'),
       icon: Bell,
       href: '/shells/org/alerts',
       badgeCount: state.orgAlerts.length,
+      section: t('operationsSection'),
     },
   ];
 
   const tabletNavItems: NavItem[] = [
-    { id: 'overview', label: 'Facility Overview', icon: Home, href: '/shells/org' },
-    { id: 'staff', label: 'Staff & Shifts', icon: Users, href: '/shells/org/staff' },
-    { id: 'inventory', label: 'Inventory', icon: Package, href: '/shells/org/inventory' },
+    { id: 'overview', label: t('dashboardNav'), icon: Home, href: '/shells/org' },
+    { id: 'patients', label: t('patientsNav'), icon: UserRound, href: '/shells/org/patients' },
+    { id: 'nurses', label: t('nursesNav'), icon: Stethoscope, href: '/shells/org/nurses' },
+    { id: 'staff', label: t('staffShiftsNav'), icon: Users, href: '/shells/org/staff' },
+    { id: 'inventory', label: t('inventoryNav'), icon: Package, href: '/shells/org/inventory' },
     {
       id: 'alerts',
-      label: 'Alerts',
+      label: t('alertsNav'),
       icon: Bell,
       href: '/shells/org/alerts',
       badgeCount: state.orgAlerts.length,
@@ -58,12 +89,13 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
   ];
 
   const mobileNavItems: NavItem[] = [
-    { id: 'overview', label: 'Facility', icon: Home, href: '/shells/org' },
-    { id: 'staff', label: 'Shifts', icon: Users, href: '/shells/org/staff' },
-    { id: 'inventory', label: 'Inventory', icon: Package, href: '/shells/org/inventory' },
+    { id: 'overview', label: t('dashboardNav'), icon: Home, href: '/shells/org' },
+    { id: 'patients', label: t('patientsShortNav'), icon: UserRound, href: '/shells/org/patients' },
+    { id: 'nurses', label: t('nursesShortNav'), icon: Stethoscope, href: '/shells/org/nurses' },
+    { id: 'staff', label: t('shiftsShortNav'), icon: Users, href: '/shells/org/staff' },
     {
       id: 'alerts',
-      label: 'Alerts',
+      label: t('alertsNav'),
       icon: Bell,
       href: '/shells/org/alerts',
       badgeCount: state.orgAlerts.length,
