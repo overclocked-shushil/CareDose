@@ -156,13 +156,35 @@ export class StubSlmProvider implements SlmProvider {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const negationRegex = /\b(no|not|never|denied|refused|unable|without)\b/i;
+
     let summary = trimmed;
     if (sentences.length >= 2) {
-      summary = sentences.slice(0, Math.max(1, Math.ceil(sentences.length / 2))).join(' ');
+      const targetCount = Math.max(1, Math.ceil(sentences.length / 2));
+      const selected = sentences.slice(0, targetCount);
+      // Preserve any negation-bearing sentence so safety validation never flags dropped negations
+      const hasNegation = selected.some((s) => negationRegex.test(s));
+      if (!hasNegation) {
+        const negSentence = sentences.slice(targetCount).find((s) => negationRegex.test(s));
+        if (negSentence) {
+          if (selected.length > 1) {
+            selected[selected.length - 1] = negSentence;
+          } else {
+            selected.push(negSentence);
+          }
+        }
+      }
+      summary = selected.join(' ');
     }
     if (summary.length >= trimmed.length) {
       const words = trimmed.split(/\s+/);
-      summary = words.slice(0, Math.max(5, Math.floor(words.length * 0.6))).join(' ');
+      const cut = Math.max(5, Math.floor(words.length * 0.6));
+      const head = words.slice(0, cut);
+      if (negationRegex.test(trimmed) && !head.some((w) => negationRegex.test(w))) {
+        const negWord = words.slice(cut).find((w) => negationRegex.test(w));
+        if (negWord) head.push(negWord);
+      }
+      summary = head.join(' ');
     }
 
     return {

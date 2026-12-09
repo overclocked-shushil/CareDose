@@ -1,133 +1,129 @@
-# CareDose — Complete Project Summary & Status
+# CareDose — Complete Project Summary & Architecture Reference
 
-> **Multi-tenant medication management platform for old-age homes and NGOs in India.**
-> **Current Status:** Live Supabase Auth + PostgreSQL + Identity Vault integration across Super Admin, Organization Admin (People & Medication Schedules), Nurse/Caregiver (MAR, Handover, Alerts, Shifts), and Patient/Family portals, integrated with the isolated LLM Gateway and FastAPI SLM inference service.
-> **Non-Clinical Safety Boundary:** CareDose is strictly for medication reminders, administration recordkeeping, inventory tracking, operational alerts, and staff-written shift handover note shortening. It does **not** prescribe medicines, diagnose conditions, recommend doses, or make clinical decisions.
-
----
-
-## 1. Repository & Tooling Overview
-
-- **Package Manager:** `pnpm@12.23.0` (`engines.pnpm >= 9.0.0`, `engines.node >= 20.11.0`)
-- **Monorepo Orchestrator:** Turborepo `2.4.4` (`turbo.json`) with `build`, `dev`, `lint`, `typecheck`, `test`
-- **Language:** TypeScript `5.7.3` + Python (`services/slm-inference`, launched via `start.mjs` using `.venv`, Windows `py -0p`, or `python3`)
-- **Testing & Quality:** Jest `29.7.0`, Playwright `1.50.1` + `@axe-core/playwright`, pytest, ESLint `9.19.0`, Prettier `3.4.2`
-- **Local Infrastructure (`docker-compose.yml`):**
-  - `redis:7.4-alpine` (AOF enabled, bound to `127.0.0.1:6379`)
-  - `slm-inference` (FastAPI + PyTorch CPU, bound to `127.0.0.1:8081`, also started automatically by root `pnpm dev`)
+> **Multi-tenant medication management, administration recordkeeping, and shift handover platform for old-age homes and NGOs in India.**
+> **Non-Clinical Safety Boundary:** CareDose is strictly an operational and recordkeeping system for medication reminders, Medication Administration Record (MAR) logging, inventory tracking, operational alerts, and shortening staff-written shift handover notes. It **never** diagnoses conditions, prescribes medications, recommends doses, rates clinical severity, or makes clinical decisions.
 
 ---
 
-## 2. Monorepo Structure
+## 1. Executive Summary & Problem Statement
 
+Elder-care facilities and NGOs in India often rely on paper registers and ad-hoc messaging for daily medication rounds, shift handovers, stock tracking, and family updates. CareDose replaces fragmented manual tracking with a role-isolated, multilingual (`en`, `hi`, `kn`), device-adaptive platform built around three core principles:
+
+1. **Strict Non-Clinical Scope:** Staff record factual events against clinician-prescribed schedules. AI/SLM assistance only **shortens** observation notes already written by staff, with mandatory side-by-side original note review before approval.
+2. **DPDP Act 2023 Privacy-by-Design:** Personally Identifiable Information (PII) is envelope-encrypted (AES-256-GCM) inside `identity_vault` and physically separated from de-identified operational records in `clinical`, linked via Mod-36 check-digit Health IDs (`CD-XXXX-XXXX-XXXX`, masked in UI as `CD-****-****-XXXX`).
+3. **Zero-Trust Multi-Tenancy:** Every API query and PostgreSQL Row-Level Security (RLS) policy scopes operational data to the caller's verified `organization_id`, role, and staff/consent assignments.
+
+---
+
+## 2. Repository & Technology Stack
+
+- **Package Manager & Orchestrator:** `pnpm@12.23.0` + Turborepo `2.4.4` (`engines.node >= 20.11.0`)
+- **Frontend (`apps/web`):** Next.js `15.2.4` App Router, React `19`, TypeScript `5.7.3`, Tailwind CSS, `next-intl` (`en`, `hi`, `kn` in `Asia/Kolkata` IST), `@supabase/ssr`, `lucide-react`
+- **Backend API (`apps/api`):** NestJS `10.4.22`, Supabase Auth & PostgreSQL (`@supabase/supabase-js`), AES-256-GCM Identity Vault crypto
+- **Isolated LLM/SLM Gateway (`apps/llm-gateway`):** Express + Zod service enforcing service-token auth, PII redaction, 6 output safety validators, per-org rate limiting, and circuit breaker
+- **SLM Inference Service (`services/slm-inference`):** Python FastAPI + PyTorch CPU + Hugging Face `transformers` loading `Falconsai/medical_summarization` (~60M params, English-only)
+- **Background Worker (`apps/worker`):** BullMQ + Redis `7.4-alpine` (AOF persistence) for scheduled shift-end handover generation (`07:00`, `14:00`, `21:00` IST)
+- **Shared Packages:**
+  - `packages/shared`: Roles, locales, 8 medication statuses, Login ID helpers, handover state machine, attention keyword matching, safety boundaries, design tokens
+  - `packages/ui`: "Warm Clinical Clarity" component library (Radix UI + Tailwind, `>=48px` touch targets, light/dark themes)
+  - `packages/config`: Shared ESLint, Prettier, and TypeScript configs
+- **Testing & Quality:** Jest `29.7.0`, Playwright `1.50.1` + `@axe-core/playwright`, Python `pytest`
+
+---
+
+## 3. Role Model & Login ID Authentication
+
+CareDose uses structured Login IDs resolved server-side via `public.login_id_directory` (`REVOKE ALL` from `PUBLIC, anon, authenticated`) so internal auth emails are never exposed to the client:
+
+| Role (`user_role`) | Login ID Prefix | Portal Route | Key Capabilities |
+|---|---|---|---|
+| `super_admin` | `SAD-XXXXXXXX` | `/shells/platform` | Manage organizations, provision `ADM-XXXXXXXX` Org Admins, view aggregate health/circuit metrics & audit metadata, toggle global `slm_enabled` kill switch. **Never** sees resident note text or Identity Vault PII. |
+| `org_admin` | `ADM-XXXXXXXX` | `/shells/org` | Register patients/residents (`CD-XXXX-XXXX-XXXX` + optional `PAT-XXXXXXXX`), register nurses/caregivers (`NUR-XXXXXXXX`), create/correct medication schedules, configure shift hours & family visibility, view org audit logs & alerts. |
+| `nurse_caregiver` | `NUR-XXXXXXXX` | `/shells/nurse` | View assigned residents (masked Health IDs), record append-only MAR events across the 8-status vocabulary, generate/review/edit/acknowledge shift handovers, view shift schedule & alerts. |
+| `patient_family` | `PAT-XXXXXXXX` / `FAM-XXXXXXXX` | `/shells/family` | Read-only portal for own record (`patient_user_id`) or active consented resident (`identity_vault.family_consents`): today's schedule, recorded vitals, administration history, notifications, and nurse-approved updates (only if org enables `family_visible_updates`). |
+
+- **First-Login Security:** Backend-provisioned temporary passwords enforce `must_change_password = true` until changed via `POST /api/auth/change-password`.
+
+---
+
+## 4. Database Architecture (`supabase/migrations/`)
+
+15 additive, non-destructive SQL migrations (`202612060001` through `202612090005`) organize PostgreSQL into 5 isolated schemas with `ENABLE` + `FORCE ROW LEVEL SECURITY`:
+
+1. **`public` (Platform & Tenant Metadata):**
+   - `organizations`, `organization_settings` (`slm_enabled`, `family_visible_updates`, `shift_start_hours_ist`), `organization_members` (`is_primary_admin`), `organization_staff`, `organization_invitations`, `organization_subscriptions`
+   - `user_profiles` (`login_id`, `account_type`, `must_change_password`, `preferred_locale`, `is_active`), `platform_admins`, `platform_config` (`id = 'global'`, `slm_enabled`), `role_permissions`, `login_id_directory`
+2. **`identity_vault` (AES-256-GCM Encrypted PII — `service_role` only):**
+   - `patient_identities` / `resident_identities` (encrypted names, DOB, contacts, address + wrapped DEK)
+   - `patient_authorizations` / `family_consents` (append-only consent & representative records)
+   - `staff_identities` (encrypted staff/admin contact & registration details)
+   - `organization_contacts` (encrypted organization contact person/email/phone)
+3. **`clinical` (De-Identified Operational Zone):**
+   - `patient_records` (keyed by `health_id`, `org_id`, `assigned_staff_id`, `patient_user_id`, room/bed, status)
+   - `medication_schedules` (active schedules in IST; write-restricted to `org_admin`)
+   - `medication_administration_events` (strict **append-only** via `prevent_mutation()` trigger; 8 statuses: `upcoming`, `due`, `overdue`, `administered`, `delayed`, `refused`, `not_given`, `missed`)
+   - `vital_logs`, `staff_shifts`, `inventory_items` (`expiry_date`, auto-computed `alert_state`), `inventory_movements` (append-only with composite `(item_id, organization_id)` FK), `care_updates`, `notifications`, `operational_alerts`
+   - `handover_drafts`, `handover_entries`, `handover_versions` (append-only version snapshots with state machine guard `draft -> reviewed -> acknowledged` / `superseded`)
+4. **`audit` (Append-Only Compliance Trail):**
+   - `audit.audit_events` (`prevent_mutation()` enforced; logs actor, role, org, action, resource ID, and `sourceHash` — never plaintext PII, passwords, or clinical notes)
+5. **`ops` (Non-PII Telemetry):**
+   - `service_health_snapshots`, `job_queue_snapshots`, `slm_gateway_metrics`
+
+---
+
+## 5. Shift Handover & SLM Summarization Pipeline
+
+### End-to-End Flow
 ```text
-CareDose/
-├── apps/
-│   ├── web/              # Next.js 15.2.4 App Router + Tailwind + next-intl (en, hi, kn) + Supabase SSR
-│   ├── api/              # NestJS 10.4.22 API (Auth, Orgs, Accounts, People, Med Schedules, Nurse, Patient Portal, Handover, Summary, Audit, Health)
-│   ├── worker/           # BullMQ background worker (handover-generation + planned Phase 2+ stubs)
-│   └── llm-gateway/      # Express + Zod isolated SLM gateway (/health, /ready, /v1/generate, /v1/summarize, /v1/handover)
-├── packages/
-│   ├── shared/           # Roles, locales, 8 medication statuses, Login IDs, handover & safety rules, tokens
-│   ├── ui/               # Warm Clinical Clarity UI library (Radix + Tailwind components)
-│   └── config/           # Shared ESLint, Prettier, and TypeScript configs (including root ./tsconfig.*.json exports for ts-node)
-├── services/
-│   └── slm-inference/    # Python FastAPI service (/health, /ready, /summarize) loading Falconsai/medical_summarization
-├── supabase/
-│   └── migrations/       # 15 SQL migrations (202612060001 through 202612090005)
-├── design-reference/     # Original Stitch design system doc + 16 HTML screen exports
-├── docs/                 # Architecture, Stitch UI audit, SLM integration, i18n review tracker
-└── tests/                # Jest integration, Playwright E2E (+ axe-core), and golden fixtures
+Nurse clicks "Generate now" (or BullMQ shift-end job fires)
+  └─> apps/api (HandoverService + SupabaseHandoverRepository)
+        ├─ Collects shift MAR events + factual observation notes
+        ├─ Strips resident names & bed numbers before AI call
+        └─> apps/llm-gateway (POST /v1/handover, Bearer service token)
+              ├─ Input safety: PII redaction, non-Latin script check (hi/kn passthrough), <30-word passthrough
+              ├─ Provider adapter (SLM_PROVIDER):
+              │    • stub (Demo/Mock mode): StubSlmProvider shortens text deterministically while preserving negations
+              │    • inference (Full SLM mode): calls services/slm-inference (/summarize, Falconsai/medical_summarization)
+              ├─ Output safety (6 validators): non-empty & shorter, number/time grounding, named-entity grounding,
+              │    negation preservation, banned advice filter, 4-gram repetition guard
+              └─ Fallback on any failure: returns original note with validated=false & fallbackReason
+        ├─ Re-attaches resident display name & room/bed; extracts neutral attention keywords
+        └─ Saves draft + v1 snapshot to clinical.handover_drafts / handover_entries / handover_versions
 ```
 
----
-
-## 3. Supabase Database & Security Architecture (`supabase/migrations/`)
-
-15 additive SQL migrations (`202612060001` through `202612090005`) establish 5 separated schemas with `ENABLE` + `FORCE ROW LEVEL SECURITY`:
-
-- **`public` (Platform & Tenant Management):**
-  - `organizations` (`organization_type`, `registration_number`, `contact_person`, `city`, `state`, `pin_code`, `status`, `plan`, `region`)
-  - `organization_settings`, `organization_members` (with `is_primary_admin` partial unique index), `organization_invitations`, `organization_subscriptions`
-  - `organization_staff` (`org_id`, `user_id`, `employee_id`, `staff_role`, `employment_status`, `joining_date`, `preferred_locale`)
-  - `user_profiles` (`login_id`, `account_type`, `must_change_password`, `is_active`, `preferred_locale`)
-  - `platform_admins`, `platform_config` (`id = 'global'`, `slm_enabled`), `role_permissions`
-  - `login_id_directory` (server-only Login ID `PAT/FAM/NUR/ADM/SAD-XXXXXXXX` → internal Auth email mapping with FK to `user_profiles`; `REVOKE ALL` from `PUBLIC, anon, authenticated`)
-- **`identity_vault` (DPDP Act AES-256-GCM Envelope-Encrypted PII):**
-  - `patient_identities` / `resident_identities` (`CD-XXXX-XXXX-XXXX` Mod-36 check-digit Health IDs + encrypted resident & emergency contact PII)
-  - `patient_authorizations` / `family_consents` (append-only consent and legally authorized representative records)
-  - `staff_identities` (encrypted Org Admin / Nurse / Caregiver identity, contact, and professional registration fields)
-  - `organization_contacts` (encrypted organization contact PII)
-  - Zero plaintext PII and zero encryption keys stored in PostgreSQL; `service_role` backend-only access.
-- **`clinical` (De-Identified Operational Zone):**
-  - `patient_records` (keyed by `health_id`, `org_id`, `assigned_staff_id`, `patient_user_id`, room/bed, status)
-  - `medication_schedules` (`organization_id`, `health_id`, `medication_name`, `dose_label`, `prescribing_clinician_ref`, `frequency_label`, `scheduled_window`, `scheduled_time_ist`, `start_date`, `end_date`, `is_active`, `created_by`, `updated_by`; write RLS restricted to `org_admin`, read RLS for `org_admin`, `nurse_caregiver`, and consented family)
-  - `medication_administration_events` (append-only MAR events: `administered`, `refused`, `delayed`, `not_given`, `missed` with `recorded_by`, `recorded_at`, `operational_notes`, `event_history`)
-  - `vital_logs`, `staff_shifts`, `inventory_items`, `inventory_movements` (composite `(item_id, organization_id)` FK), `care_updates`, `notifications`, `operational_alerts`
-  - `handover_drafts`, `handover_entries`, `handover_versions` (UUID primary keys, append-only version snapshots preserving `originalObservations` and `originalAiSummary`)
-- **`audit` (Append-Only Immutable Compliance Trail):**
-  - `audit.audit_events` recording auth, organization provisioning, account lifecycle, patient/staff management, medication schedule creation/corrections, MAR events, and handover workflow events without plaintext PII or passwords.
-- **`ops` (Non-PII Platform Telemetry):**
-  - `service_health_snapshots`, `job_queue_snapshots`, `slm_gateway_metrics`.
+### Key Safeguards in the UI (`/shells/nurse/handover`)
+- Every AI summary carries an **"AI-generated summary"** badge and a collapsible **"Original observations"** panel.
+- **"Mark reviewed"** is disabled until the nurse expands and verifies original notes for every resident with an AI summary.
+- Nurse edits set `humanEdited = true` and append a new version to `handover_versions` while preserving `originalAiSummary`.
+- Incoming nurse clicks **"Acknowledge"** (`NurseConfirmDialog` confirmation required).
+- Includes a print-friendly `@media print` handover sheet layout.
+- If the SLM is unavailable or disabled, the handover falls back gracefully to original notes with a clear notice (`"Original note (summary unavailable)"`) and never blocks shift handover.
 
 ---
 
-## 4. Applications (`apps/`)
+## 6. Backend API Endpoints (`apps/api` on `http://localhost:3001/api`)
 
-### 4.1 `apps/web` (`@caredose/web`)
-- **Framework:** Next.js `15.2.4` App Router, Tailwind CSS, `next-intl` (`en`, `hi`, `kn` in `Asia/Kolkata` IST), Supabase SSR (`@supabase/ssr` middleware + `AuthProvider`).
-- **Authentication Flow:** Login ID (`PAT`/`FAM`/`NUR`/`ADM`/`SAD-XXXXXXXX`) resolution via `POST /api/auth/login`, mandatory first-login password change (`must_change_password = true`) enforced by `AuthProvider` state machine and backend guards.
-- **Routes (`src/app/[locale]/`):**
-  - `/` & `/design-system` — Home & Warm Clinical Clarity showcase
-  - `/unauthorized` — Role access denial page
-  - `/shells/auth` (+ `/forgot-password`, `/reset-password`) — Login ID sign-in & mandatory first-login temporary password change
-  - `/shells/platform` — Super Admin console with live Organizations directory + Create Organization modal
-  - `/shells/platform/admins` — Super Admin **Organization Admins** console (create `ADM-XXXXXXXX` + one-time temporary password, View/Edit/Activate-Deactivate/Reset Password)
-  - `/shells/platform/{audit,config,monitoring}` — Audit log, global `slm_enabled` kill switch, SLM & circuit-breaker metrics
-  - `/shells/org` (+ `/patients`, `/nurses`, `/medications`, `/staff`, `/inventory`, `/alerts`) — Org Admin overview, People Management (Patients/Residents registration + optional `PAT-XXXXXXXX` provisioning, Nurses/Caregivers registration + `NUR-XXXXXXXX` provisioning), **Medication Schedules** management (create, auditable correction, activate/deactivate, history), shifts, inventory, and alerts
-  - `/shells/nurse` (+ `/handover`, `/residents`, `/shift`, `/alerts`) — Nurse MAR dashboard with **Record Medication Event** modal (`Administered`, `Refused`, `Delayed`, `Not Given` + factual observations), live Shift Overview, Resident details, Alerts, and Shift Handover (`@media print`, AI vs human-edited summary distinction, expandable original notes, `Mark Reviewed` / `Acknowledge`)
-  - `/shells/family` (+ `/history`, `/updates`, `/notifications`) — Read-only patient/family portal backed by `/api/patient/*` with active consent and nurse-approved update enforcement
-
-### 4.2 `apps/api` (`@caredose/api`)
-- **Framework:** NestJS `10.4.22` (`http://localhost:3001/api`), loading `apps/api/.env` via `src/env.ts`.
-- **Auth & RBAC (`src/auth/`):**
-  - `SupabaseAuthGuard` + `RolesGuard` verifying Supabase JWTs, `organization_members.status`, and `must_change_password` enforcement
-  - `AuthController` (`POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`)
-  - `OrganizationsController` (`GET /api/organizations`, `POST /api/organizations` with `identity_vault.organization_contacts` encryption & audit)
-  - `AccountsController` (`/api/accounts/*` with `identity_vault.staff_identities` encryption, compensating cleanup, and `audit.audit_events` logging)
-- **People, Medication Schedules, Nurse & Patient Portals:**
-  - `PeopleController` (`/api/patients/*` including `POST /api/patients/:healthId/provision-account`, `/api/staff/*`)
-  - `MedicationSchedulesController` (`/api/medication-schedules/*`, `@Roles('org_admin')` only, auditable corrections with required `correctionReason`)
-  - `NurseController` (`/api/nurse/dashboard`, `/residents`, `/mar`, `/mar/:scheduleId/events`, `/shifts`, `/alerts`, `/inventory`)
-  - `PatientPortalController` (`/api/patient/dashboard`, `/history`, `/updates`, `/notifications`)
-- **Handover & Summary (`src/handover/`, `src/summary/`):**
-  - `SupabaseHandoverRepository` backed by PostgreSQL (`clinical.handover_*`, `clinical.medication_administration_events`, `public.platform_config`, `audit.audit_events`) + `GatewayClient` calling `apps/llm-gateway`
-  - `/api/handovers/*`, `/api/summaries`, and `/api/health`
-
-### 4.3 `apps/llm-gateway` (`@caredose/llm-gateway`) & `services/slm-inference`
-- Express + Zod isolated gateway (`GET /health`, `GET /ready`, `POST /v1/generate`, `POST /v1/summarize`, `POST /v1/handover` on port `4020`) with constant-time service-token auth, PII redaction, language/length gates, 6 output safety validators (including strict number/time and named-entity source grounding), per-org rate limiting, and circuit breaker.
-- Python FastAPI service (`services/slm-inference` on port `8081` with `/health`, `/ready`, `/summarize`) loading `Falconsai/medical_summarization` (~60M params, English-only) with 400-token chunking and `<30`-word passthrough.
-
-### 4.4 `apps/worker` (`@caredose/worker`)
-- BullMQ worker (`handover-generation` repeatable shift jobs per org at `07:00`, `14:00`, `21:00` IST with retries and fallback alerting) plus 4 documented Phase 2+ stub queues (`dose-reminders`, `dose-overdue-alerts`, `inventory-restock`, `report-generation`).
+- **Health & Auth:** `GET /api`, `GET /api/health`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`
+- **Super Admin:** `GET/POST /api/organizations`, `GET/POST /api/accounts`, `GET/PATCH /api/accounts/:userId`, `PATCH /api/accounts/:userId/status`, `POST /api/accounts/:userId/reset-password`
+- **Org Admin People & Schedules:** `GET/POST /api/patients`, `POST /api/patients/:healthId/provision-account`, `GET/POST /api/staff`, `GET/POST/PATCH /api/medication-schedules`
+- **Nurse Workspace:** `GET /api/nurse/dashboard`, `GET /api/nurse/residents`, `GET /api/nurse/residents/:healthId`, `GET /api/nurse/mar`, `POST /api/nurse/mar/:scheduleId/events`, `GET /api/nurse/shifts`, `GET /api/nurse/alerts`, `POST /api/nurse/alerts/:alertId/acknowledge`, `GET /api/nurse/inventory`
+- **Patient / Family Portal:** `GET /api/patient/dashboard`, `GET /api/patient/history`, `GET /api/patient/updates`, `GET /api/patient/notifications`, `PATCH /api/patient/notifications/:id/read`, `POST /api/patient/notifications/read-all`
+- **Handover & Summaries:** `GET /api/handovers`, `GET /api/handovers/:id`, `POST /api/handovers/generate`, `POST /api/handovers/:id/review`, `POST /api/handovers/:id/acknowledge`, `POST /api/summaries`
 
 ---
 
-## 5. Environment Configuration (`.env.example` — Names Only)
+## 7. Running Locally & Presentation Demo Setup
 
-- **Web (`apps/web/.env.local`):** `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_DEFAULT_TIMEZONE`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- **API (`apps/api/.env`):** `API_PORT`, `NODE_ENV`, `CORS_ORIGIN`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `LLM_GATEWAY_URL`, `LLM_GATEWAY_SERVICE_TOKEN` (plus Identity Vault encryption key configuration)
-- **LLM Gateway & SLM:** `LLM_GATEWAY_PORT` (`4020`), `LLM_PROVIDER`, `SLM_PROVIDER` (`inference` | `hf_space` | `stub`), `SLM_INFERENCE_PORT` (`8081`), `SLM_INFERENCE_URL`, `SLM_MAX_CONCURRENCY`, `SLM_ENABLED`
-- **Redis & Worker:** `REDIS_HOST` (`127.0.0.1`), `REDIS_PORT` (`6379`), `WORKER_CONCURRENCY`, `SHIFT_MORNING_END_IST`, `SHIFT_AFTERNOON_END_IST`, `SHIFT_NIGHT_END_IST`
+### Active Service Ports
+- **Web App (`@caredose/web`):** `http://localhost:3002` (or `3000`)
+- **NestJS API (`@caredose/api`):** `http://localhost:3001/api`
+- **LLM Gateway (`@caredose/llm-gateway`):** `http://127.0.0.1:4020` (`SLM_PROVIDER=stub` for reliable instant mock summarization during demos; `SLM_PROVIDER=inference` for live T5 inference)
+- **SLM Inference (`services/slm-inference`):** `http://127.0.0.1:8081` (`Falconsai/medical_summarization`)
+- **Redis (`127.0.0.1:6379`) + BullMQ Worker (`@caredose/worker`)**
 
----
-
-## 6. Running Locally
-
-- Start all 5 services from the repository root with `pnpm dev`:
-  - **Web:** `http://localhost:3000`
-  - **API:** `http://localhost:3001/api`
-  - **LLM Gateway:** `http://127.0.0.1:4020` (`/ready` checks SLM readiness)
-  - **SLM Inference:** `http://127.0.0.1:8081` (`/ready` confirms `Falconsai/medical_summarization` loaded)
-  - **Worker:** Background BullMQ process (requires Redis on `127.0.0.1:6379`)
-- **macOS TLS Note:** If Node.js encounters `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` when calling Supabase over HTTPS, set `NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem`.
+### Demo Walkthrough for Presentation
+1. **Super Admin (`SAD-XXXXXXXX`):** Sign in at `/en/shells/auth` → view Organizations & Organization Admins (`/shells/platform/admins`), Platform Config (`/shells/platform/config`), and Monitoring (`/shells/platform/monitoring`).
+2. **Org Admin (`ADM-XXXXXXXX`):** Manage Residents (`/shells/org/patients`), Nurses (`/shells/org/nurses`), and Medication Schedules (`/shells/org/medications`).
+3. **Nurse (`NUR-XXXXXXXX`):** Open MAR Schedule (`/shells/nurse`), record a medication event with a factual observation note, then open **Handover** (`/shells/nurse/handover`) and click **Generate now** → demonstrates instant validated summary generation via the gateway (`SLM_PROVIDER=stub`), attention keywords, side-by-side original note expansion, **Mark reviewed**, and **Acknowledge**.
+4. **Patient / Family (`PAT-XXXXXXXX` / `FAM-XXXXXXXX`):** View read-only medication schedule, administration history, care updates, and notifications scoped strictly to the authorized resident.
+5. **Multilingual & Theme Demo:** Switch between **English**, **Hindi (`hi`)**, and **Kannada (`kn`)** and toggle **Light / Dark** mode in the shell header.
