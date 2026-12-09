@@ -149,6 +149,27 @@ export class HfSpaceSlmProvider implements SlmProvider {
 export class StubSlmProvider implements SlmProvider {
   readonly kind = 'stub' as const;
 
+  private collectFourGrams(text: string): Set<string> {
+    const words = text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    const grams = new Set<string>();
+    for (let i = 0; i <= words.length - 4; i += 1) {
+      grams.add(words.slice(i, i + 4).join(' '));
+    }
+    return grams;
+  }
+
+  private wouldRepeatFourGram(selected: string[], candidate: string): boolean {
+    const existing = this.collectFourGrams(selected.join(' '));
+    for (const gram of this.collectFourGrams(candidate)) {
+      if (existing.has(gram)) return true;
+    }
+    return false;
+  }
+
   async summarize(text: string): Promise<SlmProviderResult> {
     const trimmed = text.trim();
     const sentences = trimmed
@@ -161,18 +182,22 @@ export class StubSlmProvider implements SlmProvider {
     let summary = trimmed;
     if (sentences.length >= 2) {
       const targetCount = Math.max(1, Math.ceil(sentences.length / 2));
-      const selected = sentences.slice(0, targetCount);
-      // Preserve any negation-bearing sentence so safety validation never flags dropped negations
-      const hasNegation = selected.some((s) => negationRegex.test(s));
-      if (!hasNegation) {
-        const negSentence = sentences.slice(targetCount).find((s) => negationRegex.test(s));
-        if (negSentence) {
-          if (selected.length > 1) {
-            selected[selected.length - 1] = negSentence;
-          } else {
-            selected.push(negSentence);
-          }
+      const nonScheduledFirst = sentences.find((s) => !/^Scheduled\b/i.test(s)) ?? sentences[0];
+      const negSentence = sentences.find((s) => negationRegex.test(s) && s !== nonScheduledFirst);
+
+      const selected: string[] = [nonScheduledFirst];
+      if (negSentence && selected.length < targetCount && !this.wouldRepeatFourGram(selected, negSentence)) {
+        selected.push(negSentence);
+      }
+      for (const s of sentences) {
+        if (selected.length >= targetCount) break;
+        if (selected.includes(s)) continue;
+        if (!this.wouldRepeatFourGram(selected, s)) {
+          selected.push(s);
         }
+      }
+      if (negationRegex.test(trimmed) && !selected.some((s) => negationRegex.test(s)) && negSentence) {
+        selected.splice(0, selected.length, negSentence);
       }
       summary = selected.join(' ');
     }
