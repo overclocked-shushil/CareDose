@@ -142,7 +142,31 @@
       "heading": "ಔಷಧಿ ಆಡಳಿತ ದಾಖಲೆ",
       "roundLabel": "ಸಕ್ರಿಯ ಔಷಧಿ ಸುತ್ತು",
       "roundSummary": "ನಿಗದಿತ ಡೋಸ್‌ಗಳು",
-      "roundNote": "ಪ್ರತಿ ಡೋಸ್ ದಾಖಲಿಸುವ ಮೊದಲು ನಿವಾಸಿಯ ಗುರುತನ್ನು ಪರಿಶೀಲಿಸಿ."
+      "roundNote": "ಪ್ರತಿ ಡೋಸ್ ದಾಖಲಿಸುವ ಮೊದಲು ನಿವಾಸಿಯ ಗುರುತನ್ನು ಪರಿಶೀಲಿಸಿ.",
+      "marEventModal": {
+        "title": "ಔಷಧಿ ಘಟನೆಯನ್ನು ದಾಖಲಿಸಿ",
+        "resident": "ನಿವಾಸಿ",
+        "roomBed": "ಕೊಠಡಿ / ಹಾಸಿಗೆ",
+        "medication": "ಔಷಧಿ",
+        "instructions": "ನಿಗದಿತ ಸೂಚನೆಗಳು (ಓದಲು ಮಾತ್ರ)",
+        "scheduledTime": "ನಿಗದಿತ ಸಮಯ",
+        "currentShift": "ಪ್ರಸ್ತುತ ಶಿಫ್ಟ್",
+        "outcomeLabel": "ಆಡಳಿತ ಫಲಿತಾಂಶ",
+        "outcomes": {
+          "administered": "ನೀಡಲಾಗಿದೆ",
+          "refused": "ನಿರಾಕರಿಸಲಾಗಿದೆ",
+          "delayed": "ವಿಳಂಬವಾಗಿದೆ",
+          "not_given": "ನೀಡಲಾಗಿಲ್ಲ"
+        },
+        "observationLabel": "ವೀಕ್ಷಣೆ / ಟಿಪ್ಪಣಿಗಳು",
+        "observationOptional": "ಐಚ್ಛಿಕ ವಾಸ್ತವಿಕ ವೀಕ್ಷಣೆ",
+        "observationRequired": "ಅಗತ್ಯವಿರುವ ವಾಸ್ತವಿಕ ಕಾರಣ ಅಥವಾ ವೀಕ್ಷಣೆ",
+        "observationPlaceholder": "ವಾಸ್ತವಿಕ ವೀಕ್ಷಣೆಯನ್ನು ನಮೂದಿಸಿ (ಉದಾ., ನಿವಾಸಿ ನಿಗದಿತ ಔಷಧಿಯನ್ನು ನಿರಾಕರಿಸಿದರು).",
+        "reasonRequiredError": "ಉಳಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ವಾಸ್ತವಿಕ ವೀಕ್ಷಣೆ ಅಥವಾ ಕಾರಣವನ್ನು ನಮೂದಿಸಿ.",
+        "save": "ಔಷಧಿ ಘಟನೆ ಉಳಿಸಿ",
+        "saving": "ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
+        "cancel": "ರದ್ದುಮಾಡಿ"
+      }
     },
     "org": {
       "portalLabel": "ಸಂಸ್ಥೆಯ ನಿರ್ವಾಹಕ ಕಾರ್ಯಕ್ಷೇತ್ರ",
@@ -158,11 +182,13 @@
       "operationsSection": "ಕಾರ್ಯಾಚರಣೆ",
       "patientsNav": "ರೋಗಿಗಳು / ನಿವಾಸಿಗಳು",
       "nursesNav": "ನರ್ಸ್‌ಗಳು ಮತ್ತು ಆರೈಕೆದಾರರು",
+      "medicationsNav": "ಔಷಧ ವೇಳಾಪಟ್ಟಿಗಳು",
       "staffShiftsNav": "ಸಿಬ್ಬಂದಿ ಮತ್ತು ಶಿಫ್ಟ್",
       "inventoryNav": "ದಾಸ್ತಾನು",
       "alertsNav": "ಎಚ್ಚರಿಕೆಗಳು",
       "patientsShortNav": "ರೋಗಿಗಳು",
       "nursesShortNav": "ನರ್ಸ್‌ಗಳು",
+      "medicationsShortNav": "ಔಷಧಗಳು",
       "shiftsShortNav": "ಶಿಫ್ಟ್"
     },
     "platform": {

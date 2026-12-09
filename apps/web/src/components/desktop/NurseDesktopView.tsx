@@ -73,7 +73,7 @@ export function NurseDesktopView({ state }: { state: NurseWorkspaceState }) {
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  {(['all', 'overdue', 'due', 'upcoming', 'administered'] as const).map(
+                  {(['all', 'overdue', 'due', 'upcoming', 'delayed', 'administered', 'refused', 'not_given'] as const).map(
                     (status) => (
                       <Button
                         key={status}
@@ -82,7 +82,7 @@ export function NurseDesktopView({ state }: { state: NurseWorkspaceState }) {
                         className="shrink-0 capitalize"
                         onClick={() => state.setStatusFilter(status)}
                       >
-                        {status === 'all' ? 'All' : status}
+                        {status === 'all' ? 'All' : status.replace('_', ' ')}
                       </Button>
                     ),
                   )}
@@ -107,40 +107,55 @@ export function NurseDesktopView({ state }: { state: NurseWorkspaceState }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant/50">
-                    {state.filteredDoses.map((dose) => (
-                      <tr key={dose.id}>
-                        <td className="py-3 pr-4 font-medium text-on-surface">
-                          {dose.residentName}
-                        </td>
-                        <td className="py-3 pr-4 text-on-surface-variant">{dose.room}</td>
-                        <td className="py-3 pr-4 text-on-surface-variant">
-                          {dose.medication} · <span className="font-mono">{dose.dose}</span>
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-xs text-on-surface-variant">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" aria-hidden />
-                            {dose.scheduledTime}
-                          </span>
-                        </td>
-                        <td className="py-3 pr-4">
-                          <LocalizedStatusBadge status={dose.status} />
-                        </td>
-                        <td className="py-3">
-                          {dose.status === 'due' || dose.status === 'overdue' ? (
-                            <Button
-                              variant="primary"
-                              size="compact"
-                              onClick={() => state.handleRecord(dose.id)}
-                              leadingIcon={<CheckCircle className="w-3.5 h-3.5" />}
-                            >
-                              Record
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-on-surface-variant">—</span>
-                          )}
+                    {state.filteredDoses.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="py-8 text-center text-xs text-on-surface-variant"
+                        >
+                          {state.doses.length === 0
+                            ? 'No medication schedules are configured for your assigned residents today. Schedules must be created through the authorized Org Admin workflow.'
+                            : 'No medication doses match your current search or filter.'}
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      state.filteredDoses.map((dose) => (
+                        <tr key={dose.id}>
+                          <td className="py-3 pr-4 font-medium text-on-surface">
+                            {dose.residentName}
+                          </td>
+                          <td className="py-3 pr-4 text-on-surface-variant">{dose.room}</td>
+                          <td className="py-3 pr-4 text-on-surface-variant">
+                            {dose.medication} · <span className="font-mono">{dose.dose}</span>
+                          </td>
+                          <td className="py-3 pr-4 font-mono text-xs text-on-surface-variant">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5" aria-hidden />
+                              {dose.scheduledTime}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-4">
+                            <LocalizedStatusBadge status={dose.status} />
+                          </td>
+                          <td className="py-3">
+                            {dose.status === 'due' ||
+                            dose.status === 'overdue' ||
+                            dose.status === 'delayed' ? (
+                              <Button
+                                variant="primary"
+                                size="compact"
+                                onClick={() => state.handleRecord(dose.id)}
+                                leadingIcon={<CheckCircle className="w-3.5 h-3.5" />}
+                              >
+                                Record
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-on-surface-variant">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -161,13 +176,18 @@ export function NurseDesktopView({ state }: { state: NurseWorkspaceState }) {
             </CardHeader>
             <CardContent className="space-y-2 text-xs text-on-surface-variant">
               <p>
-                <strong className="text-on-surface">Caregiver:</strong> Assigned Caregiver
+                <strong className="text-on-surface">Caregiver:</strong>{' '}
+                {state.activeShift?.assignedStaffName ?? 'No active shift assigned'}
               </p>
               <p>
-                <strong className="text-on-surface">Facility:</strong> Organization Name
+                <strong className="text-on-surface">Facility:</strong>{' '}
+                {state.organizationName || '—'}
               </p>
               <p>
-                <strong className="text-on-surface">Shift Window:</strong> Current Shift
+                <strong className="text-on-surface">Shift Window:</strong>{' '}
+                {state.activeShift
+                  ? `${state.activeShift.shiftName} · ${state.activeShift.timeRange}`
+                  : 'No active shift'}
               </p>
             </CardContent>
           </Card>

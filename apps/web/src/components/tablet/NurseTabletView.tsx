@@ -70,44 +70,56 @@ export function NurseTabletView({ state }: { state: NurseWorkspaceState }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        {state.filteredDoses.map((dose) => (
-          <Card key={dose.id} variant={dose.status === 'overdue' ? 'featured' : 'elevated'}>
-            <CardContent className="py-3.5 space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm text-on-surface truncate">
-                    {dose.residentName}
-                  </p>
-                  <Badge variant="neutral" className="mt-1">
-                    {dose.room}
-                  </Badge>
+      {state.filteredDoses.length === 0 ? (
+        <Card variant="elevated">
+          <CardContent className="py-8 text-center text-xs text-on-surface-variant">
+            {state.doses.length === 0
+              ? 'No medication schedules are configured for your assigned residents today. Schedules must be created through the authorized Org Admin workflow.'
+              : 'No medication doses match your current search or filter.'}
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-2 gap-4">
+          {state.filteredDoses.map((dose) => (
+            <Card key={dose.id} variant={dose.status === 'overdue' ? 'featured' : 'elevated'}>
+              <CardContent className="py-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm text-on-surface truncate">
+                      {dose.residentName}
+                    </p>
+                    <Badge variant="neutral" className="mt-1">
+                      {dose.room}
+                    </Badge>
+                  </div>
+                  <LocalizedStatusBadge status={dose.status} />
                 </div>
-                <LocalizedStatusBadge status={dose.status} />
-              </div>
-              <p className="text-sm text-on-surface-variant">
-                {dose.medication} · <span className="font-mono">{dose.dose}</span>
-              </p>
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-xs text-on-surface-variant flex items-center gap-1 font-mono">
-                  <Clock className="w-3.5 h-3.5" aria-hidden />
-                  {dose.scheduledTime}
-                </span>
-                {(dose.status === 'due' || dose.status === 'overdue') && (
-                  <Button
-                    variant="primary"
-                    size="compact"
-                    onClick={() => state.handleRecord(dose.id)}
-                    leadingIcon={<CheckCircle className="w-3.5 h-3.5" />}
-                  >
-                    Record
-                  </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+                <p className="text-sm text-on-surface-variant">
+                  {dose.medication} · <span className="font-mono">{dose.dose}</span>
+                </p>
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-xs text-on-surface-variant flex items-center gap-1 font-mono">
+                    <Clock className="w-3.5 h-3.5" aria-hidden />
+                    {dose.scheduledTime}
+                  </span>
+                  {(dose.status === 'due' ||
+                    dose.status === 'overdue' ||
+                    dose.status === 'delayed') && (
+                    <Button
+                      variant="primary"
+                      size="compact"
+                      onClick={() => state.handleRecord(dose.id)}
+                      leadingIcon={<CheckCircle className="w-3.5 h-3.5" />}
+                    >
+                      Record
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

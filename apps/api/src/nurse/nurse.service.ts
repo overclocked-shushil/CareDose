@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -286,10 +287,12 @@ export class NurseService {
           .schema('clinical')
           .from('medication_schedules')
           .select(
-            'id, health_id, medication_name, dose_label, prescribing_clinician_ref, scheduled_window, scheduled_time_ist, operational_notes',
+            'id, health_id, medication_name, dose_label, prescribing_clinician_ref, scheduled_window, scheduled_time_ist, operational_notes, start_date, end_date',
           )
           .eq('organization_id', orgId)
           .eq('is_active', true)
+          .lte('start_date', dateStr)
+          .or(`end_date.is.null,end_date.gte.${dateStr}`)
           .in('health_id', healthIds)
           .order('scheduled_time_ist', { ascending: true }),
         supabase
@@ -546,8 +549,23 @@ export class NurseService {
     body: { status: MedicationStatus; operationalNotes?: string },
   ) {
     const orgId = this.requireOrgId(auth);
-    if (!ALLOWED_MAR_STATUSES.includes(body.status)) {
-      throw new BadRequestException('Invalid medication status');
+    const RECORDABLE_OUTCOMES: readonly MedicationStatus[] = [
+      'administered',
+      'refused',
+      'delayed',
+      'not_given',
+    ];
+    if (!RECORDABLE_OUTCOMES.includes(body.status)) {
+      throw new BadRequestException(
+        'Administration outcome must be one of: administered, refused, delayed, not_given',
+      );
+    }
+
+    const trimmedNotes = body.operationalNotes?.trim() ?? '';
+    if (body.status !== 'administered' && !trimmedNotes) {
+      throw new BadRequestException(
+        'A factual observation or reason is required for Refused, Delayed, or Not Given events',
+      );
     }
 
     const supabase = getSupabaseAdminClient();
@@ -574,6 +592,27 @@ export class NurseService {
     }
 
     const dateStr = getTodayIstDateString();
+    const dayStartIso = `${dateStr}T00:00:00+05:30`;
+    const dayEndIso = `${dateStr}T23:59:59+05:30`;
+
+    const { data: existingToday } = await supabase
+      .schema('clinical')
+      .from('medication_administration_events')
+      .select('id, status')
+      .eq('organization_id', orgId)
+      .eq('schedule_id', schedule.id)
+      .gte('scheduled_at', dayStartIso)
+      .lte('scheduled_at', dayEndIso)
+      .order('recorded_at', { ascending: false })
+      .limit(1);
+
+    const latestToday = existingToday?.[0] as { id: string; status: string } | undefined;
+    if (latestToday && latestToday.status === body.status) {
+      throw new ConflictException(
+        `This schedule has already been recorded as ${body.status} today.`,
+      );
+    }
+
     const scheduledAt = `${dateStr}T${schedule.scheduled_time_ist}+05:30`;
 
     const { data: inserted, error: insertError } = await supabase
@@ -589,16 +628,17 @@ export class NurseService {
         scheduled_at: scheduledAt,
         status: body.status,
         recorded_by: auth.userId,
-        operational_notes: body.operationalNotes?.trim() || null,
+        operational_notes: trimmedNotes || null,
         event_history: [
           {
             status: body.status,
             recordedAt: new Date().toISOString(),
             recordedBy: auth.userId,
+            operationalNotes: trimmedNotes || null,
           },
         ],
       })
-      .select('id, schedule_id, health_id, status, recorded_at, operational_notes')
+      .select('id, schedule_id, health_id, status, recorded_at, recorded_by, operational_notes')
       .single();
 
     if (insertError) {

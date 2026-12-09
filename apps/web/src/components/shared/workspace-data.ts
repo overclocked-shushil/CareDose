@@ -1,4 +1,12 @@
-export type DoseStatus = 'due' | 'upcoming' | 'overdue' | 'administered' | 'refused';
+export type DoseStatus =
+  | 'due'
+  | 'upcoming'
+  | 'overdue'
+  | 'administered'
+  | 'refused'
+  | 'delayed'
+  | 'not_given'
+  | 'missed';
 
 export interface DoseItem {
   id: string;

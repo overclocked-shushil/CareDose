@@ -98,6 +98,16 @@ export function NurseMobileView({ state }: { state: NurseWorkspaceState }) {
           </div>
         )}
 
+        {state.filteredDoses.length === 0 && (
+          <Card variant="elevated">
+            <CardContent className="py-6 text-center text-xs text-on-surface-variant">
+              {state.doses.length === 0
+                ? 'No medication schedules are configured for your assigned residents today. Schedules must be created through the authorized Org Admin workflow.'
+                : 'No medication doses match your current search or filter.'}
+            </CardContent>
+          </Card>
+        )}
+
         {state.activeQueue.map((dose) => (
           <Card key={dose.id} variant={dose.status === 'overdue' ? 'featured' : 'elevated'}>
             <CardContent className="py-3">
@@ -121,7 +131,9 @@ export function NurseMobileView({ state }: { state: NurseWorkspaceState }) {
                 </div>
                 <div className="flex flex-col items-end gap-2">
                   <LocalizedStatusBadge status={dose.status} />
-                  {(dose.status === 'due' || dose.status === 'overdue') && (
+                  {(dose.status === 'due' ||
+                    dose.status === 'overdue' ||
+                    dose.status === 'delayed') && (
                     <Button
                       variant="primary"
                       size="compact"

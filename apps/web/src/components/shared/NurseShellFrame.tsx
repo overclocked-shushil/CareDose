@@ -73,9 +73,27 @@ export function NurseShellFrame({ children }: { children: ReactNode }) {
   const sharedBody = (
     <>
       <InformationalNotice title={tCommon('safetyTitle')} description={tCommon('safetyBody')} />
+      {state.actionSuccess && (
+        <div
+          role="status"
+          className="mb-4 flex items-center justify-between gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-xs text-on-surface"
+        >
+          <span>{state.actionSuccess}</span>
+          <button
+            type="button"
+            onClick={() => state.setActionSuccess(null)}
+            className="text-on-surface-variant hover:text-on-surface"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {children}
       <NurseConfirmDialog
         pendingDose={state.pendingDose}
+        activeShift={state.activeShift}
+        submitting={state.submitting}
+        serverError={state.actionError}
         onConfirm={state.handleConfirm}
         onClose={state.handleCloseConfirm}
       />

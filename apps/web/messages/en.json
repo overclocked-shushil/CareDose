@@ -142,7 +142,31 @@
       "heading": "Medication Administration Record",
       "roundLabel": "Active Medication Round",
       "roundSummary": "Scheduled doses",
-      "roundNote": "Verify resident identification before logging each dose."
+      "roundNote": "Verify resident identification before logging each dose.",
+      "marEventModal": {
+        "title": "Record Medication Event",
+        "resident": "Resident",
+        "roomBed": "Room / Bed",
+        "medication": "Medication",
+        "instructions": "Scheduled Instructions (Read-only)",
+        "scheduledTime": "Scheduled Time",
+        "currentShift": "Current Shift",
+        "outcomeLabel": "Administration Outcome",
+        "outcomes": {
+          "administered": "Administered",
+          "refused": "Refused",
+          "delayed": "Delayed",
+          "not_given": "Not Given"
+        },
+        "observationLabel": "Observation / Notes",
+        "observationOptional": "Optional factual observation",
+        "observationRequired": "Required factual reason or observation",
+        "observationPlaceholder": "Enter factual observation (e.g., Resident accepted the medication, or Resident declined the scheduled medication).",
+        "reasonRequiredError": "Please enter a factual observation or reason before saving.",
+        "save": "Save Medication Event",
+        "saving": "Saving...",
+        "cancel": "Cancel"
+      }
     },
     "org": {
       "portalLabel": "Organization Admin Workspace",
@@ -158,11 +182,13 @@
       "operationsSection": "Operations",
       "patientsNav": "Patients / Residents",
       "nursesNav": "Nurses & Caregivers",
+      "medicationsNav": "Medication Schedules",
       "staffShiftsNav": "Staff & Shifts",
       "inventoryNav": "Inventory",
       "alertsNav": "Alerts",
       "patientsShortNav": "Patients",
       "nursesShortNav": "Nurses",
+      "medicationsShortNav": "Medications",
       "shiftsShortNav": "Shifts"
     },
     "platform": {

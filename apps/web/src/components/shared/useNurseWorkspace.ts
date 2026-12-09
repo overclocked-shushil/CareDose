@@ -74,6 +74,8 @@ function useNurseWorkspaceState() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState<boolean>(false);
 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<NurseSection>('mar');
@@ -236,7 +238,15 @@ function useNurseWorkspaceState() {
   const administeredDoses = useMemo(() => doses.filter((d) => d.status === 'administered'), [doses]);
   const refusedDoses = useMemo(() => doses.filter((d) => d.status === 'refused'), [doses]);
   const doneDoses = useMemo(
-    () => doses.filter((d) => d.status === 'administered' || d.status === 'refused'),
+    () =>
+      doses.filter(
+        (d) =>
+          d.status === 'administered' ||
+          d.status === 'refused' ||
+          d.status === 'delayed' ||
+          d.status === 'not_given' ||
+          d.status === 'missed',
+      ),
     [doses],
   );
   const pendingDose = useMemo(() => doses.find((d) => d.id === confirmId) ?? null, [doses, confirmId]);
@@ -337,13 +347,23 @@ function useNurseWorkspaceState() {
 
   const handleRecord = (id: string) => {
     setActionError(null);
+    setActionSuccess(null);
     setConfirmId(id);
   };
-  const handleCloseConfirm = () => setConfirmId(null);
-
-  const handleConfirm = async () => {
-    if (!confirmId) return;
+  const handleCloseConfirm = () => {
+    if (submitting) return;
     setActionError(null);
+    setConfirmId(null);
+  };
+
+  const handleConfirm = async (payload: {
+    status: 'administered' | 'refused' | 'delayed' | 'not_given';
+    operationalNotes?: string;
+  }) => {
+    if (!confirmId || submitting) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setSubmitting(true);
     try {
       const token = await getAccessToken();
       if (!token) throw new Error('Authentication required');
@@ -353,17 +373,22 @@ function useNurseWorkspaceState() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ status: 'administered' }),
+        body: JSON.stringify({
+          status: payload.status,
+          operationalNotes: payload.operationalNotes,
+        }),
       });
       if (!res.ok) {
-        const msg = await res.text().catch(() => '');
-        throw new Error(msg || `Failed to record administration (${res.status})`);
+        const body = (await res.json().catch(() => null)) as { message?: string } | null;
+        throw new Error(body?.message || `Failed to record medication event (${res.status})`);
       }
       setConfirmId(null);
+      setActionSuccess(`Medication event (${payload.status.replace('_', ' ')}) saved.`);
       await refresh();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to record administration');
-      setConfirmId(null);
+      setActionError(err instanceof Error ? err.message : 'Failed to record medication event');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -371,6 +396,9 @@ function useNurseWorkspaceState() {
     loading,
     error,
     actionError,
+    actionSuccess,
+    setActionSuccess,
+    submitting,
     refresh,
     organizationName,
     doses,

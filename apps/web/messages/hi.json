@@ -142,7 +142,31 @@
       "heading": "दवा प्रशासन रिकॉर्ड",
       "roundLabel": "सक्रिय दवा राउंड",
       "roundSummary": "निर्धारित खुराकें",
-      "roundNote": "प्रत्येक खुराक दर्ज करने से पहले निवासी की पहचान सत्यापित करें।"
+      "roundNote": "प्रत्येक खुराक दर्ज करने से पहले निवासी की पहचान सत्यापित करें।",
+      "marEventModal": {
+        "title": "दवा घटना दर्ज करें",
+        "resident": "निवासी",
+        "roomBed": "कमरा / बिस्तर",
+        "medication": "दवा",
+        "instructions": "निर्धारित निर्देश (केवल पठनीय)",
+        "scheduledTime": "निर्धारित समय",
+        "currentShift": "वर्तमान शिफ्ट",
+        "outcomeLabel": "प्रशासन परिणाम",
+        "outcomes": {
+          "administered": "दिया गया",
+          "refused": "अस्वीकृत",
+          "delayed": "विलंबित",
+          "not_given": "नहीं दिया गया"
+        },
+        "observationLabel": "अवलोकन / नोट्स",
+        "observationOptional": "वैकल्पिक तथ्यात्मक अवलोकन",
+        "observationRequired": "आवश्यक तथ्यात्मक कारण या अवलोकन",
+        "observationPlaceholder": "तथ्यात्मक अवलोकन दर्ज करें (जैसे: निवासी ने निर्धारित दवा लेने से इनकार किया)।",
+        "reasonRequiredError": "सहेजने से पहले कृपया तथ्यात्मक अवलोकन या कारण दर्ज करें।",
+        "save": "दवा घटना सहेजें",
+        "saving": "सहेजा जा रहा है...",
+        "cancel": "रद्द करें"
+      }
     },
     "org": {
       "portalLabel": "संस्था एडमिन कार्यक्षेत्र",
@@ -158,11 +182,13 @@
       "operationsSection": "संचालन",
       "patientsNav": "रोगी / निवासी",
       "nursesNav": "नर्स और देखभालकर्ता",
+      "medicationsNav": "दवा अनुसूचियाँ",
       "staffShiftsNav": "स्टाफ़ और शिफ्ट",
       "inventoryNav": "इन्वेंटरी",
       "alertsNav": "अलर्ट",
       "patientsShortNav": "रोगी",
       "nursesShortNav": "नर्स",
+      "medicationsShortNav": "दवाएँ",
       "shiftsShortNav": "शिफ्ट"
     },
     "platform": {
