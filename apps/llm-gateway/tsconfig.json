@@ -1,5 +1,5 @@
 {
-  "extends": "@caredose/config/tsconfig/node",
+  "extends": "@caredose/config/tsconfig.node.json",
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": "./src"
