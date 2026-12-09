@@ -10,11 +10,12 @@ import { TabletLayout } from '@/layouts/TabletLayout';
 import { MobileLayout, type NavItem } from '@/layouts/MobileLayout';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { useOrgWorkspace, type OrgSection } from '@/components/shared/useOrgWorkspace';
-import { Bell, CalendarClock, Home, Package, Stethoscope, UserRound, Users } from 'lucide-react';
+import { Bell, CalendarClock, Home, Package, Pill, Stethoscope, UserRound, Users } from 'lucide-react';
 
 function resolveActiveSection(pathname: string): OrgSection {
   if (pathname.startsWith('/shells/org/patients')) return 'patients';
   if (pathname.startsWith('/shells/org/nurses')) return 'nurses';
+  if (pathname.startsWith('/shells/org/medications')) return 'medications';
   if (pathname.startsWith('/shells/org/staff')) return 'staff';
   if (pathname.startsWith('/shells/org/inventory')) return 'inventory';
   if (pathname.startsWith('/shells/org/alerts')) return 'alerts';
@@ -50,6 +51,13 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
       section: t('peopleManagementSection'),
     },
     {
+      id: 'medications',
+      label: t('medicationsNav'),
+      icon: Pill,
+      href: '/shells/org/medications',
+      section: t('operationsSection'),
+    },
+    {
       id: 'staff',
       label: t('staffShiftsNav'),
       icon: CalendarClock,
@@ -77,6 +85,7 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
     { id: 'overview', label: t('dashboardNav'), icon: Home, href: '/shells/org' },
     { id: 'patients', label: t('patientsNav'), icon: UserRound, href: '/shells/org/patients' },
     { id: 'nurses', label: t('nursesNav'), icon: Stethoscope, href: '/shells/org/nurses' },
+    { id: 'medications', label: t('medicationsNav'), icon: Pill, href: '/shells/org/medications' },
     { id: 'staff', label: t('staffShiftsNav'), icon: Users, href: '/shells/org/staff' },
     { id: 'inventory', label: t('inventoryNav'), icon: Package, href: '/shells/org/inventory' },
     {
@@ -92,6 +101,7 @@ export function OrgShellFrame({ children }: { children: ReactNode }) {
     { id: 'overview', label: t('dashboardNav'), icon: Home, href: '/shells/org' },
     { id: 'patients', label: t('patientsShortNav'), icon: UserRound, href: '/shells/org/patients' },
     { id: 'nurses', label: t('nursesShortNav'), icon: Stethoscope, href: '/shells/org/nurses' },
+    { id: 'medications', label: t('medicationsShortNav'), icon: Pill, href: '/shells/org/medications' },
     { id: 'staff', label: t('shiftsShortNav'), icon: Users, href: '/shells/org/staff' },
     {
       id: 'alerts',

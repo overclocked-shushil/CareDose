@@ -3,6 +3,7 @@ import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { HandoverModule } from './handover/handover.module';
 import { HealthModule } from './health/health.module';
+import { MedicationSchedulesModule } from './medication-schedules/medication-schedules.module';
 import { NurseModule } from './nurse/nurse.module';
 import { PatientPortalModule } from './patient-portal/patient-portal.module';
 import { PeopleModule } from './people/people.module';
@@ -27,6 +28,7 @@ class AppController {
     AuthModule,
     HealthModule,
     HandoverModule,
+    MedicationSchedulesModule,
     NurseModule,
     PatientPortalModule,
     PeopleModule,

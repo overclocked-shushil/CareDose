@@ -26,7 +26,14 @@ import {
   type OrgStaffMemberItem,
 } from './workspace-data';
 
-export type OrgSection = 'overview' | 'patients' | 'nurses' | 'staff' | 'inventory' | 'alerts';
+export type OrgSection =
+  | 'overview'
+  | 'patients'
+  | 'nurses'
+  | 'medications'
+  | 'staff'
+  | 'inventory'
+  | 'alerts';
 
 function useOrgWorkspaceState() {
   const [activeSection, setActiveSection] = useState<OrgSection>('overview');
