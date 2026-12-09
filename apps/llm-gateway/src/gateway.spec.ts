@@ -2,9 +2,10 @@ import request from 'supertest';
 import fixtures from '../../../tests/fixtures/handover-notes.json';
 import { createGatewayApp } from './app';
 import { HfSpaceSlmProvider, type SlmProvider } from './providers/slm-provider';
-import { CircuitBreaker } from './resilience';
+import { CircuitBreaker, GatewayMetrics } from './resilience';
 import { isMostlyNonLatin } from './safety/language';
 import { redactIdentifiers, restoreIdentifiers } from './safety/redaction';
+import { runSafeSummarizePipeline } from './safety/pipeline';
 import { validateSummaryOutput } from './safety/validators';
 
 describe('LLM Gateway Safety Pipeline & Contract', () => {
@@ -132,6 +133,160 @@ describe('LLM Gateway Safety Pipeline & Contract', () => {
       expect(() => new HfSpaceSlmProvider('https://example.hf.space', 'production')).toThrow(
         /NODE_ENV=production/,
       );
+    });
+
+    it('rejects PubMed / randomized trial hallucinations from the SLM', () => {
+      const result = validateSummaryOutput(
+        'Scheduled medication was administered at 09:15 IST. Resident declined the afternoon dose and administration was delayed.',
+        'background and objectives : this randomized controlled trial evaluated whether patients received a dose.',
+      );
+      expect(result.valid).toBe(false);
+      expect(result.fallbackReason).toBe('research_hallucination_detected');
+    });
+
+    it('blocks all 15 factual consistency regressions and exact case-4-combined shift swap', async () => {
+      // 1. Afternoon changed to morning
+      expect(
+        validateSummaryOutput(
+          'Scheduled afternoon dose was delayed at 14:10 IST because the resident was resting after physiotherapy.',
+          'Scheduled morning dose was delayed at 14:10 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'temporal_fact_changed' });
+
+      // 2. Morning changed to evening
+      expect(
+        validateSummaryOutput(
+          'Scheduled morning tablet was administered at 08:05 IST and the resident accepted it comfortably.',
+          'Scheduled evening tablet was administered at 08:05 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'temporal_fact_changed' });
+
+      // 3. Exact timestamp changed
+      expect(
+        validateSummaryOutput(
+          'Scheduled morning tablet was administered at 08:05 IST and the resident remained comfortable.',
+          'Scheduled morning tablet was administered at 09:30 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'hallucinated_number_or_time' });
+
+      // 4. Date changed
+      expect(
+        validateSummaryOutput(
+          'Scheduled medication on 2026-12-09 was delayed while the resident rested after physiotherapy.',
+          'Scheduled medication on 2026-12-10 was delayed.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'hallucinated_number_or_time' });
+
+      // 5. Administered changed to refused
+      expect(
+        validateSummaryOutput(
+          'Scheduled morning dose was administered at 08:00 IST and accepted calmly by the resident.',
+          'Scheduled morning dose was refused at 08:00 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'temporal_fact_changed' });
+      expect(
+        validateSummaryOutput(
+          'Medication dose was administered at 08:00 IST with water and accepted calmly.',
+          'Medication dose was refused at 08:00 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'administration_outcome_changed' });
+
+      // 6. Refused changed to administered
+      expect(
+        validateSummaryOutput(
+          'Medication dose was refused at 08:10 IST because the resident declined the tablet.',
+          'Medication dose was administered at 08:10 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'administration_outcome_changed' });
+
+      // 7. Not Given changed to administered
+      expect(
+        validateSummaryOutput(
+          'Medication dose was not given at 08:20 IST because the resident was out at a clinic.',
+          'Medication dose was administered at 08:20 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'administration_outcome_changed' });
+
+      // 8. Delayed changed to administered
+      expect(
+        validateSummaryOutput(
+          'Medication dose was delayed at 14:15 IST while the resident was resting calmly.',
+          'Medication dose was administered at 14:15 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'administration_outcome_changed' });
+
+      // 9. Unsupported medication quantity
+      expect(
+        validateSummaryOutput(
+          'Scheduled tablet was administered at 08:05 IST and accepted calmly by the resident.',
+          'three tablets were administered at 08:05 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'unsupported_fact_detected' });
+
+      // 10. Unsupported inventory count
+      expect(
+        validateSummaryOutput(
+          'Inventory alert noted boxes approaching expiry and stock below reorder threshold for review.',
+          'ten boxes are approaching expiry.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'unsupported_fact_detected' });
+
+      // 11. Dropped negation
+      expect(
+        validateSummaryOutput(
+          'The resident accepted the dose and reported no immediate concerns during the interaction.',
+          'The resident accepted the dose and reported immediate concerns.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'negation_dropped' });
+
+      // 12. Valid paraphrasing that preserves all facts
+      expect(
+        validateSummaryOutput(
+          'Scheduled morning dose was administered at 08:05 IST. The resident accepted the medication with water and reported no immediate concerns.',
+          'Morning dose administered at 08:05 IST; resident accepted with no immediate concerns.',
+        ),
+      ).toEqual({ valid: true });
+
+      // 13. Clean inventory summary
+      expect(
+        validateSummaryOutput(
+          'Inventory check recorded three boxes approaching expiry next week and stock below reorder threshold. Operational alert remains open.',
+          'three boxes approaching expiry next week; operational alert remains open.',
+        ),
+      ).toEqual({ valid: true });
+
+      // 14. Empty observations handled safely (invalid_length)
+      expect(validateSummaryOutput('Some source observation text.', '   ')).toEqual({
+        valid: false,
+        fallbackReason: 'invalid_length',
+      });
+
+      // 15. SLM unavailable triggers safe fallback
+      const failingProvider: SlmProvider = {
+        kind: 'inference',
+        async summarize() {
+          throw new Error('ECONNREFUSED');
+        },
+      };
+      const longText =
+        'Scheduled morning tablet was administered at 08:05 IST. The resident accepted the medication calmly with water and reported no immediate concerns during the interaction today. Evening tablet was also scheduled for 20:00 IST and documented for the incoming shift staff review.';
+      const unavailableRes = await runSafeSummarizePipeline(
+        longText,
+        failingProvider,
+        new CircuitBreaker(5, 30_000),
+        new GatewayMetrics(),
+      );
+      expect(unavailableRes.validated).toBe(false);
+      expect(unavailableRes.fallbackReason).toBe('slm_unavailable');
+      expect(unavailableRes.summary).toBe(longText);
+
+      // Exact case-4-combined regression: SLM swapped afternoon -> morning on delayed 14:10 IST
+      expect(
+        validateSummaryOutput(
+          'Scheduled morning dose was administered at 08:00 IST and the resident accepted it without concerns. Scheduled afternoon dose was delayed at 14:10 IST while resting. Scheduled evening dose was refused at 20:00 IST and night dose was not given at 21:30 IST.',
+          'the resident accepted it without concerns. Scheduled morning dose was delayed at 14:10 IST while resting. scheduled evening dose was refused at 20:00 IST and night dose was not given at 21:30 IST.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'temporal_fact_changed' });
     });
   });
 });

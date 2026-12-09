@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { GatewayClient } from './gateway-client';
 import { InMemoryHandoverRepository } from './handover.repository';
 import { HandoverService } from './handover.service';
+import { cleanObservationText, preprocessHandoverSource } from './observation-preprocessor';
 
 describe('HandoverService (RBAC, Tenant Isolation, Versioning & Family Gating)', () => {
   let repo: InMemoryHandoverRepository;
@@ -159,5 +160,46 @@ describe('HandoverService (RBAC, Tenant Isolation, Versioning & Family Gating)',
     expect(familyList[0].entries).toHaveLength(1);
     expect(familyList[0].entries[0].attentionKeywords).toEqual([]);
     expect(familyList[0].entries[0].familyVisibleText).toBe('Approved family update 2.');
+  });
+
+  it('preprocesses MAR events into factual de-identified prose and strips pasted templates & PII', () => {
+    const cleaned = cleanObservationText(
+      '>> Organization: Sunrise Old Age Care Home\n>> Total residents: 24\nResident CD-YG3M-IXY6-DHLR accepted the medication. Contact test@example.com or 9876543210.',
+    );
+    expect(cleaned).not.toContain('Sunrise Old Age Care Home');
+    expect(cleaned).not.toContain('CD-YG3M-IXY6-DHLR');
+    expect(cleaned).not.toContain('test@example.com');
+    expect(cleaned).not.toContain('9876543210');
+
+    const prose = preprocessHandoverSource({
+      residentId: 'CD-YG3M-IXY6-DHLR',
+      bed: 'Room 13 · Bed 10',
+      residentDisplayName: 'Test Resident',
+      observationNotes: null,
+      medicationEvents: [
+        {
+          id: 'ev-1',
+          medicationName: 'Dolo',
+          doseLabel: '1 Tablet',
+          scheduledAt: '2026-12-09T03:43:00+00:00',
+          recordedAt: '2026-12-09T03:45:00+00:00',
+          status: 'refused',
+          note: 'Resident declined the scheduled medication.',
+        },
+        {
+          id: 'ev-2',
+          medicationName: 'Dolo',
+          doseLabel: '1 Tablet',
+          scheduledAt: '2026-12-09T08:30:00+00:00',
+          recordedAt: '2026-12-09T08:35:00+00:00',
+          status: 'delayed',
+          note: 'Resident was resting after physiotherapy.',
+        },
+      ],
+    });
+    expect(prose).toContain('Scheduled Dolo (1 Tablet) was refused');
+    expect(prose).toContain('Resident declined the scheduled medication.');
+    expect(prose).toContain('Scheduled Dolo (1 Tablet) administration was delayed');
+    expect(prose).toContain('Resident was resting after physiotherapy.');
   });
 });

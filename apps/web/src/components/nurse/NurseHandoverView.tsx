@@ -96,40 +96,33 @@ export function NurseHandoverView() {
   const activeDraft = drafts[0] ?? null;
   const previousDrafts = drafts.slice(1);
 
-  const residentsWithAiSummary = useMemo(() => {
+  const residentsWithObservations = useMemo(() => {
     if (!activeDraft) return [];
-    return activeDraft.entries.filter((e) => Boolean(e.observationSummary && e.aiMeta?.validated));
+    return activeDraft.entries.filter((e) =>
+      Boolean(e.originalObservations || (e.observationSummary && e.aiMeta?.validated)),
+    );
   }, [activeDraft]);
 
   const allOriginalsExpanded = useMemo(() => {
     if (!activeDraft) return false;
-    return residentsWithAiSummary.every((e) => Boolean(expandedOriginals[e.residentId]));
-  }, [activeDraft, residentsWithAiSummary, expandedOriginals]);
+    return residentsWithObservations.every((e) => Boolean(expandedOriginals[e.residentId]));
+  }, [activeDraft, residentsWithObservations, expandedOriginals]);
 
   const hasFallbackEntry = useMemo(() => {
     if (!activeDraft) return false;
     return activeDraft.entries.some(
-      (e) => Boolean(e.originalObservations) && e.aiMeta?.validated === false,
+      (e) => Boolean(e.observationSummary || e.originalObservations) && e.aiMeta?.validated === false,
     );
-  }, [activeDraft]);
-
-  const hasAnySummary = useMemo(() => {
-    if (!activeDraft) return false;
-    return activeDraft.entries.some((e) => Boolean(e.observationSummary?.trim()));
   }, [activeDraft]);
 
   const canReviewDraft =
     Boolean(activeDraft) &&
     activeDraft?.status === 'draft' &&
-    allOriginalsExpanded &&
-    hasAnySummary &&
-    !hasFallbackEntry;
+    allOriginalsExpanded;
 
   const canAcknowledgeDraft =
     Boolean(activeDraft) &&
-    activeDraft?.status === 'reviewed' &&
-    hasAnySummary &&
-    !hasFallbackEntry;
+    activeDraft?.status === 'reviewed';
 
   const handleGenerate = async () => {
     setErrorMsg(null);
@@ -363,10 +356,22 @@ export function NurseHandoverView() {
           <div className="grid grid-cols-1 gap-4">
             {activeDraft.entries.map((entry) => {
               const isExpanded = Boolean(expandedOriginals[entry.residentId]);
-              const isFallback =
-                Boolean(entry.originalObservations) && entry.aiMeta?.validated === false;
               const summaryText = entry.observationSummary?.trim() ?? '';
               const hasSummary = Boolean(summaryText);
+              const fallbackReason = entry.aiMeta?.fallbackReason;
+              const isGatewayUnavailable =
+                !entry.humanEdited &&
+                entry.aiMeta?.validated === false &&
+                (fallbackReason === 'slm_unavailable' ||
+                  fallbackReason === 'circuit_open' ||
+                  fallbackReason === 'slm_disabled');
+              const isAiRejected =
+                !entry.humanEdited &&
+                entry.aiMeta?.validated === false &&
+                !isGatewayUnavailable;
+              const isFallback = isGatewayUnavailable || isAiRejected;
+              const isValidatedAi =
+                hasSummary && !entry.humanEdited && entry.aiMeta?.validated === true;
 
               return (
                 <Card key={entry.residentId} data-testid={`handover-card-${entry.residentId}`}>
@@ -376,9 +381,14 @@ export function NurseHandoverView() {
                         {entry.residentDisplayName} · {entry.bed}
                       </CardTitle>
                       <div className="flex flex-wrap items-center gap-2">
-                        {hasSummary && !entry.humanEdited && (
-                          <Badge variant={isFallback ? 'warning' : 'neutral'}>
-                            {isFallback ? t('fallbackBadge') : t('aiSummaryBadge')}
+                        {isValidatedAi && (
+                          <Badge variant="neutral">{t('aiSummaryBadge')}</Badge>
+                        )}
+                        {isFallback && (
+                          <Badge variant="warning">
+                            {isGatewayUnavailable
+                              ? 'AI / Gateway unavailable'
+                              : 'Fallback to factual observations'}
                           </Badge>
                         )}
                         {entry.humanEdited && (
@@ -393,17 +403,21 @@ export function NurseHandoverView() {
                         <p className="text-xs font-semibold text-on-surface-variant">
                           {entry.humanEdited
                             ? `${t('humanEditedBadge')}:`
-                            : isFallback
-                              ? t('fallbackBadge')
-                              : `${t('aiSummaryBadge')}:`}
+                            : isValidatedAi
+                              ? `${t('aiSummaryBadge')}:`
+                              : isGatewayUnavailable
+                                ? 'AI / Gateway unavailable — factual observations preserved:'
+                                : `AI summary rejected (${fallbackReason ?? 'validation_failed'}) — factual observations preserved:`}
                         </p>
-                        {isFallback && !entry.humanEdited ? (
+                        {isFallback ? (
                           <div
                             role="alert"
                             className="p-3 rounded-md bg-warning/10 border border-warning/30 text-sm text-on-surface"
                           >
                             <p className="text-xs font-semibold text-warning mb-1">
-                              AI summary generation unavailable — original observations preserved:
+                              {isGatewayUnavailable
+                                ? 'SLM / Gateway service unavailable — unvalidated fallback (not AI-summarized):'
+                                : `Safety validator rejected AI output (${fallbackReason ?? 'validation_failed'}) — original factual observations preserved:`}
                             </p>
                             <p>{summaryText}</p>
                           </div>

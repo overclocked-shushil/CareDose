@@ -19,6 +19,7 @@ import {
 import type { AuthContext } from '../auth/auth-context';
 import { AuditService } from '../audit/audit.service';
 import { GatewayClient } from './gateway-client';
+import { preprocessHandoverSource } from './observation-preprocessor';
 import {
   InMemoryHandoverRepository,
   type HandoverAlert,
@@ -125,12 +126,19 @@ export class HandoverService {
     ]);
 
     const slmActive = globalSlmEnabled && orgSettings.slmEnabled;
-    const notesPayload = sources
-      .filter((s) => Boolean(s.observationNotes && s.observationNotes.trim()))
-      .map((s) => ({
-        residentId: s.residentId,
-        observationText: s.observationNotes ?? '',
-      }));
+    const preprocessedByResident = new Map<string, string>();
+    const notesPayload: Array<{ residentId: string; observationText: string }> = [];
+
+    for (const s of sources) {
+      const preprocessed = preprocessHandoverSource(s);
+      if (preprocessed) {
+        preprocessedByResident.set(s.residentId, preprocessed);
+        notesPayload.push({
+          residentId: s.residentId,
+          observationText: preprocessed,
+        });
+      }
+    }
 
     const gatewayResults =
       slmActive && notesPayload.length > 0
@@ -182,6 +190,7 @@ export class HandoverService {
         };
       }
 
+      const preprocessedObs = preprocessedByResident.get(source.residentId) ?? originalObs;
       const gw = summaryByResident.get(source.residentId);
       if (!gw || !gw.validated) {
         fallbackUsed = true;
@@ -192,7 +201,7 @@ export class HandoverService {
         bed: source.bed,
         residentDisplayName: source.residentDisplayName,
         medicationEvents: source.medicationEvents,
-        observationSummary: gw ? gw.summary : originalObs,
+        observationSummary: gw ? gw.summary : preprocessedObs,
         originalObservations: originalObs,
         attentionKeywords,
         aiMeta: gw
