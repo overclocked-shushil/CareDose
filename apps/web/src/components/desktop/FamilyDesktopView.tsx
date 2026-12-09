@@ -1,11 +1,38 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@caredose/ui';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '@caredose/ui';
 import { Link } from '@/i18n/routing';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import type { FamilyWorkspaceState } from '@/components/shared/useFamilyWorkspace';
 
 export function FamilyDesktopView({ state }: { state: FamilyWorkspaceState }) {
+  if (state.loading) {
+    return <LoadingState label="Loading patient portal..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load patient portal"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+
   return (
     <div className="grid grid-cols-12 gap-6 items-start">
       <div className="col-span-4 space-y-4">
@@ -49,20 +76,24 @@ export function FamilyDesktopView({ state }: { state: FamilyWorkspaceState }) {
             <CardTitle className="text-base">Recorded Vitals (Staff Log)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5">
-            {state.vitals.map((v) => (
-              <div
-                key={v.label}
-                className="flex items-center justify-between py-2 border-b border-outline-variant/60 last:border-b-0"
-              >
-                <div>
-                  <p className="text-sm font-medium text-on-surface">{v.label}</p>
-                  <p className="text-xs text-on-surface-variant">
-                    {v.time} · {v.note}
-                  </p>
+            {state.vitals.length === 0 ? (
+              <p className="text-xs text-on-surface-variant">No staff vital logs recorded yet.</p>
+            ) : (
+              state.vitals.map((v) => (
+                <div
+                  key={v.id ?? `${v.label}-${v.time}`}
+                  className="flex items-center justify-between py-2 border-b border-outline-variant/60 last:border-b-0"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-on-surface">{v.label}</p>
+                    <p className="text-xs text-on-surface-variant">
+                      {v.time} · {v.note}
+                    </p>
+                  </div>
+                  <span className="font-mono font-bold text-on-surface">{v.value}</span>
                 </div>
-                <span className="font-mono font-bold text-on-surface">{v.value}</span>
-              </div>
-            ))}
+              ))
+            )}
           </CardContent>
         </Card>
       </div>
@@ -79,7 +110,13 @@ export function FamilyDesktopView({ state }: { state: FamilyWorkspaceState }) {
             </Link>
           </CardHeader>
           <CardContent>
-            <table className="w-full text-sm">
+            {state.medications.length === 0 ? (
+              <EmptyState
+                title="No active medication schedules"
+                description="No scheduled medications are currently recorded for this resident."
+              />
+            ) : (
+              <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-outline-variant">
                   {['Medication', 'Dose', 'Window', 'Prescribing Clinician', 'Status'].map(
@@ -106,8 +143,9 @@ export function FamilyDesktopView({ state }: { state: FamilyWorkspaceState }) {
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            )}
           </CardContent>
         </Card>
 

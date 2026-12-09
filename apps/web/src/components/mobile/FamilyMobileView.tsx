@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Card, CardContent } from '@caredose/ui';
+import { Button, Card, CardContent, ErrorState, LoadingState } from '@caredose/ui';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import type { FamilyWorkspaceState } from '@/components/shared/useFamilyWorkspace';
 import { ChevronDown, ChevronUp, Pill } from 'lucide-react';
@@ -10,6 +10,24 @@ import { ChevronDown, ChevronUp, Pill } from 'lucide-react';
 export function FamilyMobileView({ state }: { state: FamilyWorkspaceState }) {
   const t = useTranslations('shells.patient');
   const [vitalsOpen, setVitalsOpen] = useState(false);
+
+  if (state.loading) {
+    return <LoadingState label="Loading patient portal..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load patient portal"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">

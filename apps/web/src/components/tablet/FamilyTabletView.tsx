@@ -1,10 +1,28 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@caredose/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle, ErrorState, LoadingState } from '@caredose/ui';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
 import type { FamilyWorkspaceState } from '@/components/shared/useFamilyWorkspace';
 
 export function FamilyTabletView({ state }: { state: FamilyWorkspaceState }) {
+  if (state.loading) {
+    return <LoadingState label="Loading patient portal..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load patient portal"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-4">

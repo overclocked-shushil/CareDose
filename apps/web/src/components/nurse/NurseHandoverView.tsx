@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   Badge,
@@ -31,10 +30,9 @@ import {
   type ShiftWindow,
 } from '@caredose/shared';
 import { LocalizedStatusBadge } from '@/components/shared/LocalizedStatusBadge';
-import { handoverStore, useHandoverStore } from '@/components/shared/handover-store';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
-import { CheckCircle2, ChevronDown, ChevronUp, Edit3, Printer, Sparkles } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, Edit3, Printer, RefreshCw, Sparkles } from 'lucide-react';
 
 function getApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
@@ -52,15 +50,10 @@ async function getBearerToken(): Promise<string | null> {
 export function NurseHandoverView() {
   const t = useTranslations('handover');
   const locale = useLocale() as Locale;
-  const searchParams = useSearchParams();
-  const slmDownParam = searchParams.get('slmDown') === '1';
 
-  const localStore = useHandoverStore();
-  const [apiDrafts, setApiDrafts] = useState<HandoverDraft[] | null>(null);
-  const [usingLiveApi, setUsingLiveApi] = useState(false);
-
+  const [drafts, setDrafts] = useState<HandoverDraft[]>([]);
   const [selectedShift, setSelectedShift] = useState<ShiftWindow>('morning_afternoon');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [expandedOriginals, setExpandedOriginals] = useState<Record<string, boolean>>({});
   const [editingEntry, setEditingEntry] = useState<HandoverEntry | null>(null);
@@ -68,14 +61,12 @@ export function NurseHandoverView() {
   const [confirmMode, setConfirmMode] = useState<'review' | 'acknowledge' | null>(null);
 
   const loadFromApi = useCallback(async () => {
-    if (slmDownParam) return;
-    if (!isSupabaseConfigured()) return;
     setLoading(true);
+    setErrorMsg(null);
     try {
       const token = await getBearerToken();
       if (!token) {
-        setUsingLiveApi(true);
-        setApiDrafts([]);
+        setDrafts([]);
         setErrorMsg('Authentication session required to load shift handovers.');
         return;
       }
@@ -83,29 +74,25 @@ export function NurseHandoverView() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
-        setUsingLiveApi(true);
-        setApiDrafts([]);
-        setErrorMsg(`Unable to load shift handovers (${res.status}).`);
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        setDrafts([]);
+        setErrorMsg(body.message ?? `Unable to load shift handovers (${res.status}).`);
         return;
       }
       const data = (await res.json()) as HandoverDraft[];
-      setApiDrafts(data);
-      setUsingLiveApi(true);
-      setErrorMsg(null);
+      setDrafts(data);
     } catch (err) {
-      setUsingLiveApi(true);
-      setApiDrafts([]);
+      setDrafts([]);
       setErrorMsg(err instanceof Error ? err.message : 'Unable to reach handover API.');
     } finally {
       setLoading(false);
     }
-  }, [slmDownParam]);
+  }, []);
 
   useEffect(() => {
     void loadFromApi();
   }, [loadFromApi]);
 
-  const drafts = usingLiveApi && apiDrafts !== null ? apiDrafts : localStore.drafts;
   const activeDraft = drafts[0] ?? null;
   const previousDrafts = drafts.slice(1);
 
@@ -130,27 +117,23 @@ export function NurseHandoverView() {
     setErrorMsg(null);
     setLoading(true);
     try {
-      if (!slmDownParam) {
-        const token = await getBearerToken();
-        if (token) {
-          const res = await fetch(`${getApiBaseUrl()}/api/handovers/generate`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ shiftWindow: selectedShift }),
-          });
-          if (res.ok) {
-            setUsingLiveApi(true);
-            await loadFromApi();
-            setExpandedOriginals({});
-            return;
-          }
-        }
+      const token = await getBearerToken();
+      if (!token) {
+        throw new Error('Authentication session required to generate a handover.');
       }
-      handoverStore.generateDraft(selectedShift, { slmDown: slmDownParam });
-      setUsingLiveApi(false);
+      const res = await fetch(`${getApiBaseUrl()}/api/handovers/generate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ shiftWindow: selectedShift }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message ?? `Failed to generate handover (${res.status}).`);
+      }
+      await loadFromApi();
       setExpandedOriginals({});
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Generation failed');
@@ -170,58 +153,64 @@ export function NurseHandoverView() {
 
   const handleSaveEdit = async () => {
     if (!activeDraft || !editingEntry) return;
-    if (usingLiveApi) {
+    setErrorMsg(null);
+    try {
       const token = await getBearerToken();
-      if (token) {
-        await fetch(`${getApiBaseUrl()}/api/handovers/${activeDraft.id}/review`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            entries: [
-              {
-                residentId: editingEntry.residentId,
-                observationSummary: editText,
-              },
-            ],
-          }),
-        });
-        await loadFromApi();
-        setEditingEntry(null);
-        return;
+      if (!token) {
+        throw new Error('Authentication session required to save review edits.');
       }
+      const res = await fetch(`${getApiBaseUrl()}/api/handovers/${activeDraft.id}/review`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          entries: [
+            {
+              residentId: editingEntry.residentId,
+              observationSummary: editText,
+            },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message ?? `Failed to save edit (${res.status}).`);
+      }
+      await loadFromApi();
+      setEditingEntry(null);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save edit.');
     }
-    handoverStore.editEntry(activeDraft.id, editingEntry.residentId, editText);
-    setEditingEntry(null);
   };
 
   const handleConfirmAction = async () => {
-    if (!activeDraft) return;
-    if (usingLiveApi) {
+    if (!activeDraft || !confirmMode) return;
+    setErrorMsg(null);
+    try {
       const token = await getBearerToken();
-      if (token) {
-        const endpoint = confirmMode === 'review' ? 'review' : 'acknowledge';
-        await fetch(`${getApiBaseUrl()}/api/handovers/${activeDraft.id}/${endpoint}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({}),
-        });
-        await loadFromApi();
-        setConfirmMode(null);
-        return;
+      if (!token) {
+        throw new Error('Authentication session required.');
       }
+      const endpoint = confirmMode === 'review' ? 'review' : 'acknowledge';
+      const res = await fetch(`${getApiBaseUrl()}/api/handovers/${activeDraft.id}/${endpoint}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message ?? `Failed to ${confirmMode} handover (${res.status}).`);
+      }
+      await loadFromApi();
+      setConfirmMode(null);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Action failed.');
     }
-    if (confirmMode === 'review') {
-      handoverStore.reviewDraft(activeDraft.id);
-    } else if (confirmMode === 'acknowledge') {
-      handoverStore.acknowledgeDraft(activeDraft.id);
-    }
-    setConfirmMode(null);
   };
 
   return (
@@ -245,9 +234,18 @@ export function NurseHandoverView() {
             ))}
           </select>
           <Button
+            variant="outline"
+            onClick={() => void loadFromApi()}
+            disabled={loading}
+            leadingIcon={<RefreshCw className="w-4 h-4" />}
+          >
+            Refresh
+          </Button>
+          <Button
             variant="primary"
             data-testid="generate-handover-btn"
             onClick={() => void handleGenerate()}
+            disabled={loading}
             leadingIcon={<Sparkles className="w-4 h-4" />}
           >
             {t('generateNow')}
@@ -264,19 +262,19 @@ export function NurseHandoverView() {
 
       {errorMsg && (
         <ErrorState
-          title="Unable to generate handover"
+          title="Unable to load shift handover"
           description={errorMsg}
           action={
-            <Button variant="outline" onClick={() => void handleGenerate()}>
+            <Button variant="outline" onClick={() => void loadFromApi()}>
               Retry
             </Button>
           }
         />
       )}
 
-      {loading && <LoadingState label="Preparing shift handover draft..." />}
+      {loading && <LoadingState label="Loading shift handovers..." />}
 
-      {!loading && hasFallbackEntry && (
+      {!loading && !errorMsg && hasFallbackEntry && (
         <div data-testid="slm-unavailable-notice">
           <InformationalNotice
             title={t('fallbackBadge')}
@@ -285,7 +283,7 @@ export function NurseHandoverView() {
         </div>
       )}
 
-      {!loading && !activeDraft && (
+      {!loading && !errorMsg && !activeDraft && (
         <EmptyState
           title={t('emptyTitle')}
           description={t('emptyDescription')}
