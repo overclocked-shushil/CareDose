@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import {
   ATTENTION_MEDICATION_STATUSES,
   SHIFT_WINDOW_VALUES,
@@ -208,7 +209,7 @@ export class HandoverService {
     });
 
     const now = new Date().toISOString();
-    const draftId = `ho_${orgId}_${shiftDate}_${shiftWindow}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const draftId = randomUUID();
     const draft: HandoverDraft = {
       id: draftId,
       organizationId: orgId,
@@ -229,8 +230,8 @@ export class HandoverService {
       createdAt: now,
     };
 
-    await this.repo.supersedeWindowDrafts(orgId, shiftDate, shiftWindow, draft.id);
-    await this.repo.saveDraft(draft);
+    const savedDraft = await this.repo.saveDraft(draft);
+    await this.repo.supersedeWindowDrafts(orgId, shiftDate, shiftWindow, savedDraft.id);
 
     const firstHash = entries.find((e) => e.aiMeta?.sourceHash)?.aiMeta?.sourceHash;
     await this.audit.record({
@@ -238,7 +239,7 @@ export class HandoverService {
       actorId: auth.userId,
       actorRole: auth.role,
       organizationId: orgId,
-      resourceId: draft.id,
+      resourceId: savedDraft.id,
       sourceHash: firstHash,
       metadata: { shiftWindow, shiftDate, entryCount: entries.length },
     });
@@ -249,12 +250,12 @@ export class HandoverService {
         actorId: auth.userId,
         actorRole: auth.role,
         organizationId: orgId,
-        resourceId: draft.id,
+        resourceId: savedDraft.id,
         sourceHash: firstHash,
       });
     }
 
-    return draft;
+    return savedDraft;
   }
 
   async reviewDraft(

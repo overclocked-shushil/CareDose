@@ -191,11 +191,39 @@ export class SupabaseAuthGuard implements CanActivate {
         continue;
       }
 
+      let consentedResidentIds: string[] | undefined;
+      if (row.role === 'patient_family') {
+        const [{ data: selfPatients }, { data: familyConsents }] = await Promise.all([
+          supabase
+            .schema('clinical')
+            .from('patient_records')
+            .select('health_id')
+            .eq('org_id', row.organization_id)
+            .eq('patient_user_id', user.id),
+          supabase
+            .schema('identity_vault')
+            .from('family_consents')
+            .select('health_id')
+            .eq('organization_id', row.organization_id)
+            .eq('family_user_id', user.id)
+            .eq('consent_status', 'active'),
+        ]);
+        const ids = new Set<string>();
+        for (const p of (selfPatients ?? []) as Array<{ health_id: string }>) {
+          ids.add(p.health_id);
+        }
+        for (const c of (familyConsents ?? []) as Array<{ health_id: string }>) {
+          ids.add(c.health_id);
+        }
+        consentedResidentIds = Array.from(ids);
+      }
+
       req.auth = {
         userId: user.id,
         role: row.role,
         organizationId: row.organization_id,
         mustChangePassword,
+        ...(consentedResidentIds ? { consentedResidentIds } : {}),
       };
       return true;
     }

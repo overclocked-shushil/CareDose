@@ -224,12 +224,12 @@ export class SupabaseHandoverRepository implements HandoverRepository {
 
   async saveDraft(draft: HandoverDraft): Promise<HandoverDraft> {
     const supabase = getSupabaseAdminClient();
-    const { error: draftError } = await supabase
+    const { data: savedRow, error: draftError } = await supabase
       .schema('clinical')
       .from('handover_drafts')
       .upsert(
         {
-          id: draft.id,
+          ...(draft.id ? { id: draft.id } : {}),
           organization_id: draft.organizationId,
           shift_window: draft.shiftWindow,
           shift_date: draft.shiftDate,
@@ -243,11 +243,17 @@ export class SupabaseHandoverRepository implements HandoverRepository {
           created_at: draft.createdAt,
         },
         { onConflict: 'id' },
-      );
+      )
+      .select('id')
+      .single();
 
-    if (draftError) {
-      throw new InternalServerErrorException(`Failed to save handover draft: ${draftError.message}`);
+    if (draftError || !savedRow?.id) {
+      throw new InternalServerErrorException(
+        `Failed to save handover draft: ${draftError?.message ?? 'missing draft id'}`,
+      );
     }
+
+    const persistedDraftId = savedRow.id as string;
 
     for (const entry of draft.entries) {
       const { error: entryError } = await supabase
@@ -255,7 +261,7 @@ export class SupabaseHandoverRepository implements HandoverRepository {
         .from('handover_entries')
         .upsert(
           {
-            draft_id: draft.id,
+            draft_id: persistedDraftId,
             organization_id: draft.organizationId,
             health_id: entry.residentId,
             medication_events: entry.medicationEvents,
@@ -277,32 +283,48 @@ export class SupabaseHandoverRepository implements HandoverRepository {
     }
 
     if (draft.versions.length > 0) {
-      const { data: existingVersions } = await supabase
+      const { data: existingVersions, error: verReadErr } = await supabase
         .schema('clinical')
         .from('handover_versions')
         .select('version')
-        .eq('draft_id', draft.id);
+        .eq('draft_id', persistedDraftId);
+      if (verReadErr) {
+        throw new InternalServerErrorException(
+          `Failed to load handover versions: ${verReadErr.message}`,
+        );
+      }
       const existingSet = new Set(
         ((existingVersions ?? []) as Array<{ version: number }>).map((v) => v.version),
       );
 
       for (const v of draft.versions) {
         if (!existingSet.has(v.version)) {
-          await supabase.schema('clinical').from('handover_versions').insert({
-            draft_id: draft.id,
-            organization_id: draft.organizationId,
-            version: v.version,
-            edited_by: v.editedBy === 'system' ? null : v.editedBy,
-            edited_by_role: v.editedByRole,
-            edited_at: v.editedAt,
-            entries: v.entries,
-            note: v.note ?? null,
-          });
+          const { error: verInsertErr } = await supabase
+            .schema('clinical')
+            .from('handover_versions')
+            .insert({
+              draft_id: persistedDraftId,
+              organization_id: draft.organizationId,
+              version: v.version,
+              edited_by: v.editedBy === 'system' ? null : v.editedBy,
+              edited_by_role: v.editedByRole,
+              edited_at: v.editedAt,
+              entries: v.entries,
+              note: v.note ?? null,
+            });
+          if (verInsertErr) {
+            throw new InternalServerErrorException(
+              `Failed to save handover version: ${verInsertErr.message}`,
+            );
+          }
         }
       }
     }
 
-    return draft;
+    return {
+      ...draft,
+      id: persistedDraftId,
+    };
   }
 
   async supersedeWindowDrafts(
@@ -312,7 +334,7 @@ export class SupabaseHandoverRepository implements HandoverRepository {
     exceptId: string,
   ): Promise<void> {
     const supabase = getSupabaseAdminClient();
-    await supabase
+    const { error } = await supabase
       .schema('clinical')
       .from('handover_drafts')
       .update({ status: 'superseded' })
@@ -321,6 +343,11 @@ export class SupabaseHandoverRepository implements HandoverRepository {
       .eq('shift_window', shiftWindow)
       .neq('id', exceptId)
       .neq('status', 'superseded');
+    if (error) {
+      throw new InternalServerErrorException(
+        `Failed to supersede previous handover drafts: ${error.message}`,
+      );
+    }
   }
 
   async getOrgSettings(organizationId: string): Promise<OrgHandoverSettings> {
