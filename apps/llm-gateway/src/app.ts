@@ -94,6 +94,26 @@ export function createGatewayApp(deps: GatewayAppDeps = {}): {
     });
   });
 
+  app.get('/ready', async (_req, res) => {
+    if (provider.kind !== 'inference') {
+      res.json({ ready: true, provider: provider.kind });
+      return;
+    }
+    const slmUrl = (process.env.SLM_INFERENCE_URL ?? 'http://127.0.0.1:8081').replace(/\/$/, '');
+    try {
+      const slmRes = await fetch(`${slmUrl}/health`, { signal: AbortSignal.timeout(2500) });
+      const data = (await slmRes.json()) as { loaded?: boolean; status?: string };
+      const ready = slmRes.ok && Boolean(data.loaded);
+      res.status(ready ? 200 : 503).json({
+        ready,
+        provider: provider.kind,
+        slmStatus: data.status ?? 'unknown',
+      });
+    } catch {
+      res.status(503).json({ ready: false, provider: provider.kind, slmStatus: 'unreachable' });
+    }
+  });
+
   app.post('/v1/generate', (req, res) => {
     const parsed = LlmRequestSchema.safeParse(req.body);
     if (!parsed.success) {

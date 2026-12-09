@@ -23,7 +23,7 @@ export interface GatewayHealthSnapshot {
 
 @Injectable()
 export class GatewayClient {
-  private readonly baseUrl = (process.env.LLM_GATEWAY_URL ?? 'http://127.0.0.1:3002').replace(
+  private readonly baseUrl = (process.env.LLM_GATEWAY_URL ?? 'http://127.0.0.1:4020').replace(
     /\/$/,
     '',
   );

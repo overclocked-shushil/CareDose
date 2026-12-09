@@ -169,6 +169,13 @@ async def health() -> dict[str, Any]:
     }
 
 
+@app.get("/ready")
+async def ready() -> dict[str, Any]:
+    if not holder.loaded or holder.model is None or holder.tokenizer is None:
+        raise HTTPException(status_code=503, detail="SLM model is not loaded")
+    return {"ready": True, "model": MODEL_ID}
+
+
 @app.post("/summarize", response_model=SummarizeResponse)
 async def summarize(payload: SummarizeRequest, request: Request) -> SummarizeResponse:
     request_id = request.headers.get("x-request-id", str(uuid.uuid4()))

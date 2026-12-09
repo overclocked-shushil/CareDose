@@ -1,0 +1,14 @@
+{
+  "name": "@caredose/slm-inference",
+  "version": "0.1.0",
+  "description": "CareDose FastAPI SLM Inference Service wrapper for Turborepo dev workflow",
+  "private": true,
+  "scripts": {
+    "dev": "node start.mjs",
+    "start": "node start.mjs",
+    "build": "node -e \"process.exit(0)\"",
+    "typecheck": "node -e \"process.exit(0)\"",
+    "lint": "node -e \"process.exit(0)\"",
+    "test": "node start.mjs --test"
+  }
+}

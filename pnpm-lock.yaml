@@ -566,6 +566,8 @@ importers:
         specifier: 5.7.3
         version: 5.7.3
 
+  services/slm-inference: {}
+
 packages:
 
   '@alloc/quick-lru@5.3.0':
