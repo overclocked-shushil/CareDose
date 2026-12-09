@@ -40,14 +40,27 @@ function parseTimeIstMinutes(timeStr: string): number {
   return (Number.isFinite(hh) ? hh : 0) * 60 + (Number.isFinite(mm) ? mm : 0);
 }
 
-function deriveScheduleStatus(scheduledTimeIst: string, latestEventStatus?: string): MedicationStatus {
+function deriveScheduleStatus(
+  windowStartTimeIst: string,
+  windowEndTimeIst: string | null | undefined,
+  latestEventStatus?: string,
+): MedicationStatus {
   if (latestEventStatus && ALLOWED_MAR_STATUSES.includes(latestEventStatus as MedicationStatus)) {
     return latestEventStatus as MedicationStatus;
   }
   const nowMin = getCurrentIstMinutes();
-  const schedMin = parseTimeIstMinutes(scheduledTimeIst);
-  if (nowMin > schedMin + 30) return 'overdue';
-  if (nowMin >= schedMin - 30) return 'due';
+  const startMin = parseTimeIstMinutes(windowStartTimeIst);
+  const endMinRaw = windowEndTimeIst
+    ? parseTimeIstMinutes(windowEndTimeIst)
+    : (startMin + 60) % (24 * 60);
+
+  if (endMinRaw > startMin) {
+    if (nowMin > endMinRaw) return 'overdue';
+    if (nowMin >= startMin) return 'due';
+    return 'upcoming';
+  }
+  // Overnight cross-midnight window (e.g. 23:00 -> 01:00)
+  if (nowMin >= startMin || nowMin <= endMinRaw) return 'due';
   return 'upcoming';
 }
 
@@ -287,7 +300,7 @@ export class NurseService {
           .schema('clinical')
           .from('medication_schedules')
           .select(
-            'id, health_id, medication_name, dose_label, prescribing_clinician_ref, scheduled_window, scheduled_time_ist, operational_notes, start_date, end_date',
+            'id, health_id, medication_name, dose_label, prescribing_clinician_ref, scheduled_window, scheduled_time_ist, window_start_time_ist, window_end_time_ist, operational_notes, start_date, end_date',
           )
           .eq('organization_id', orgId)
           .eq('is_active', true)
@@ -336,11 +349,15 @@ export class NurseService {
       prescribing_clinician_ref: string;
       scheduled_window: string;
       scheduled_time_ist: string;
+      window_start_time_ist: string | null;
+      window_end_time_ist: string | null;
       operational_notes: string | null;
     }>).map((s) => {
       const resident = residentMap.get(s.health_id);
       const latest = latestBySchedule.get(s.id);
-      const timeFormatted = `${s.scheduled_time_ist.slice(0, 5)} IST`;
+      const startTime = (s.window_start_time_ist ?? s.scheduled_time_ist).slice(0, 5);
+      const endTime = s.window_end_time_ist?.slice(0, 5);
+      const timeFormatted = endTime ? `${startTime} – ${endTime} IST` : `${startTime} IST`;
       return {
         id: s.id,
         scheduleId: s.id,
@@ -353,7 +370,11 @@ export class NurseService {
         prescriber: s.prescribing_clinician_ref,
         scheduledWindow: s.scheduled_window,
         scheduledTime: timeFormatted,
-        status: deriveScheduleStatus(s.scheduled_time_ist, latest?.status),
+        status: deriveScheduleStatus(
+          s.window_start_time_ist ?? s.scheduled_time_ist,
+          s.window_end_time_ist,
+          latest?.status,
+        ),
         recordedAt: latest?.recorded_at ?? null,
         operationalNotes: latest?.operational_notes ?? s.operational_notes ?? null,
       };

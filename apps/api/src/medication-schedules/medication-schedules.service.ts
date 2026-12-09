@@ -20,7 +20,10 @@ export interface CreateMedicationScheduleInput {
   prescribingClinicianRef: string;
   frequencyLabel: string;
   scheduledWindow: ScheduleWindow;
-  scheduledTimeIst: string;
+  windowStartTimeIst?: string;
+  windowEndTimeIst?: string;
+  isOvernight?: boolean;
+  scheduledTimeIst?: string;
   startDate: string;
   endDate?: string | null;
   operationalNotes?: string | null;
@@ -32,6 +35,9 @@ export interface UpdateMedicationScheduleInput {
   prescribingClinicianRef?: string;
   frequencyLabel?: string;
   scheduledWindow?: ScheduleWindow;
+  windowStartTimeIst?: string;
+  windowEndTimeIst?: string;
+  isOvernight?: boolean;
   scheduledTimeIst?: string;
   startDate?: string;
   endDate?: string | null;
@@ -49,6 +55,9 @@ interface ScheduleRow {
   frequency_label: string;
   scheduled_window: ScheduleWindow;
   scheduled_time_ist: string;
+  window_start_time_ist: string | null;
+  window_end_time_ist: string | null;
+  timezone: string | null;
   start_date: string;
   end_date: string | null;
   is_active: boolean;
@@ -57,6 +66,30 @@ interface ScheduleRow {
   updated_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+function addSixtyMinutesTime(timeStr: string): string {
+  const [hh, mm, ss] = timeStr.split(':').map((v) => Number.parseInt(v, 10));
+  const totalMin = ((hh * 60 + mm + 60) % (24 * 60));
+  const nextH = String(Math.floor(totalMin / 60)).padStart(2, '0');
+  const nextM = String(totalMin % 60).padStart(2, '0');
+  return `${nextH}:${nextM}:${String(ss || 0).padStart(2, '0')}`;
+}
+
+function validateTimeWindowPair(start: string, end: string, isOvernight: boolean): void {
+  if (start === end) {
+    throw new BadRequestException('Window End Time must differ from Window Start Time');
+  }
+  if (!isOvernight && end < start) {
+    throw new BadRequestException(
+      'Window End Time must be later than Window Start Time for same-day windows (enable Overnight window if it crosses midnight)',
+    );
+  }
+  if (isOvernight && end > start) {
+    throw new BadRequestException(
+      'Overnight cross-midnight windows must have a Window End Time earlier in the day than Window Start Time',
+    );
+  }
 }
 
 function normalizeTimeIst(raw: string): string {
@@ -156,6 +189,10 @@ export class MedicationSchedulesService {
     row: ScheduleRow,
     residentInfo?: { name: string; roomBed: string; patientStatus: string },
   ) {
+    const startTime = (row.window_start_time_ist ?? row.scheduled_time_ist).slice(0, 5);
+    const endTime = (
+      row.window_end_time_ist ?? addSixtyMinutesTime(row.scheduled_time_ist)
+    ).slice(0, 5);
     return {
       id: row.id,
       organizationId: row.organization_id,
@@ -169,7 +206,11 @@ export class MedicationSchedulesService {
       prescribingClinicianRef: row.prescribing_clinician_ref,
       frequencyLabel: row.frequency_label,
       scheduledWindow: row.scheduled_window,
-      scheduledTimeIst: row.scheduled_time_ist.slice(0, 5),
+      scheduledTimeIst: startTime,
+      windowStartTimeIst: startTime,
+      windowEndTimeIst: endTime,
+      isOvernight: endTime <= startTime,
+      timezone: row.timezone ?? 'Asia/Kolkata',
       startDate: row.start_date,
       endDate: row.end_date,
       isActive: row.is_active,
@@ -197,7 +238,7 @@ export class MedicationSchedulesService {
       .schema('clinical')
       .from('medication_schedules')
       .select(
-        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
+        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, window_start_time_ist, window_end_time_ist, timezone, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
       )
       .eq('organization_id', orgId)
       .order('scheduled_time_ist', { ascending: true })
@@ -271,7 +312,7 @@ export class MedicationSchedulesService {
       .schema('clinical')
       .from('medication_schedules')
       .select(
-        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
+        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, window_start_time_ist, window_end_time_ist, timezone, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
       )
       .eq('id', scheduleId)
       .eq('organization_id', orgId)
@@ -329,9 +370,15 @@ export class MedicationSchedulesService {
       throw new BadRequestException('scheduledWindow must be Morning, Afternoon, or Evening');
     }
 
-    const scheduledTimeIst = normalizeTimeIst(
-      requireNonEmpty(input.scheduledTimeIst, 'scheduledTimeIst'),
-    );
+    const rawStart = input.windowStartTimeIst ?? input.scheduledTimeIst;
+    const windowStartTimeIst = normalizeTimeIst(requireNonEmpty(rawStart, 'windowStartTimeIst'));
+    const rawEnd = input.windowEndTimeIst?.trim()
+      ? input.windowEndTimeIst
+      : addSixtyMinutesTime(windowStartTimeIst);
+    const windowEndTimeIst = normalizeTimeIst(rawEnd);
+    const isOvernight = input.isOvernight ?? windowEndTimeIst < windowStartTimeIst;
+    validateTimeWindowPair(windowStartTimeIst, windowEndTimeIst, isOvernight);
+    const scheduledTimeIst = windowStartTimeIst;
     const startDate = normalizeDate(requireNonEmpty(input.startDate, 'startDate'), 'startDate');
     const endDate = input.endDate?.trim()
       ? normalizeDate(input.endDate, 'endDate')
@@ -372,6 +419,9 @@ export class MedicationSchedulesService {
         frequency_label: frequencyLabel,
         scheduled_window: input.scheduledWindow,
         scheduled_time_ist: scheduledTimeIst,
+        window_start_time_ist: windowStartTimeIst,
+        window_end_time_ist: windowEndTimeIst,
+        timezone: 'Asia/Kolkata',
         start_date: startDate,
         end_date: endDate,
         is_active: true,
@@ -380,7 +430,7 @@ export class MedicationSchedulesService {
         updated_by: auth.userId,
       })
       .select(
-        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
+        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, window_start_time_ist, window_end_time_ist, timezone, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
       )
       .single();
 
@@ -431,7 +481,7 @@ export class MedicationSchedulesService {
       .schema('clinical')
       .from('medication_schedules')
       .select(
-        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
+        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, window_start_time_ist, window_end_time_ist, timezone, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
       )
       .eq('id', scheduleId)
       .eq('organization_id', orgId)
@@ -465,6 +515,21 @@ export class MedicationSchedulesService {
       throw new BadRequestException('endDate cannot be earlier than startDate');
     }
 
+    const prevStart = prev.window_start_time_ist ?? prev.scheduled_time_ist;
+    const prevEnd = prev.window_end_time_ist ?? addSixtyMinutesTime(prev.scheduled_time_ist);
+    const nextWindowStart =
+      input.windowStartTimeIst !== undefined
+        ? normalizeTimeIst(requireNonEmpty(input.windowStartTimeIst, 'windowStartTimeIst'))
+        : input.scheduledTimeIst !== undefined
+          ? normalizeTimeIst(requireNonEmpty(input.scheduledTimeIst, 'scheduledTimeIst'))
+          : prevStart;
+    const nextWindowEnd =
+      input.windowEndTimeIst !== undefined
+        ? normalizeTimeIst(requireNonEmpty(input.windowEndTimeIst, 'windowEndTimeIst'))
+        : prevEnd;
+    const nextIsOvernight = input.isOvernight ?? nextWindowEnd < nextWindowStart;
+    validateTimeWindowPair(nextWindowStart, nextWindowEnd, nextIsOvernight);
+
     const updates = {
       medication_name:
         input.medicationName !== undefined
@@ -483,10 +548,9 @@ export class MedicationSchedulesService {
           ? requireNonEmpty(input.frequencyLabel, 'frequencyLabel')
           : prev.frequency_label,
       scheduled_window: nextWindow,
-      scheduled_time_ist:
-        input.scheduledTimeIst !== undefined
-          ? normalizeTimeIst(requireNonEmpty(input.scheduledTimeIst, 'scheduledTimeIst'))
-          : prev.scheduled_time_ist,
+      scheduled_time_ist: nextWindowStart,
+      window_start_time_ist: nextWindowStart,
+      window_end_time_ist: nextWindowEnd,
       start_date: nextStartDate,
       end_date: nextEndDate,
       operational_notes:
@@ -504,7 +568,7 @@ export class MedicationSchedulesService {
       .eq('id', scheduleId)
       .eq('organization_id', orgId)
       .select(
-        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
+        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, window_start_time_ist, window_end_time_ist, timezone, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
       )
       .single();
 
@@ -580,7 +644,7 @@ export class MedicationSchedulesService {
       .eq('id', scheduleId)
       .eq('organization_id', orgId)
       .select(
-        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
+        'id, organization_id, health_id, medication_name, dose_label, prescribing_clinician_ref, frequency_label, scheduled_window, scheduled_time_ist, window_start_time_ist, window_end_time_ist, timezone, start_date, end_date, is_active, operational_notes, created_by, updated_by, created_at, updated_at',
       )
       .maybeSingle();
 

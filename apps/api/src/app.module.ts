@@ -7,6 +7,7 @@ import { MedicationSchedulesModule } from './medication-schedules/medication-sch
 import { NurseModule } from './nurse/nurse.module';
 import { PatientPortalModule } from './patient-portal/patient-portal.module';
 import { PeopleModule } from './people/people.module';
+import { RemindersModule } from './reminders/reminders.module';
 import { SummaryModule } from './summary/summary.module';
 
 @Controller()
@@ -32,6 +33,7 @@ class AppController {
     NurseModule,
     PatientPortalModule,
     PeopleModule,
+    RemindersModule,
     SummaryModule,
   ],
   controllers: [AppController],

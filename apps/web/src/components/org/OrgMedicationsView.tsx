@@ -40,6 +40,9 @@ interface ScheduleItem {
   frequencyLabel: string;
   scheduledWindow: ScheduleWindow;
   scheduledTimeIst: string;
+  windowStartTimeIst: string;
+  windowEndTimeIst: string;
+  isOvernight?: boolean;
   startDate: string;
   endDate: string | null;
   isActive: boolean;
@@ -81,7 +84,9 @@ interface ScheduleFormState {
   prescribingClinicianRef: string;
   frequencyLabel: string;
   scheduledWindow: ScheduleWindow;
-  scheduledTimeIst: string;
+  windowStartTimeIst: string;
+  windowEndTimeIst: string;
+  isOvernight: boolean;
   startDate: string;
   endDate: string;
   operationalNotes: string;
@@ -101,7 +106,9 @@ const INITIAL_FORM = (): ScheduleFormState => ({
   prescribingClinicianRef: '',
   frequencyLabel: 'Once Daily',
   scheduledWindow: 'Morning',
-  scheduledTimeIst: '08:00',
+  windowStartTimeIst: '08:00',
+  windowEndTimeIst: '09:00',
+  isOvernight: false,
   startDate: getTodayIsoDate(),
   endDate: '',
   operationalNotes: '',
@@ -226,7 +233,9 @@ export function OrgMedicationsView() {
       prescribingClinicianRef: item.prescribingClinicianRef,
       frequencyLabel: item.frequencyLabel,
       scheduledWindow: item.scheduledWindow,
-      scheduledTimeIst: item.scheduledTimeIst,
+      windowStartTimeIst: item.windowStartTimeIst || item.scheduledTimeIst,
+      windowEndTimeIst: item.windowEndTimeIst || '09:00',
+      isOvernight: Boolean(item.isOvernight),
       startDate: item.startDate,
       endDate: item.endDate ?? '',
       operationalNotes: item.operationalNotes ?? '',
@@ -253,6 +262,22 @@ export function OrgMedicationsView() {
     }
   };
 
+  const validateWindowTimes = (): string | null => {
+    if (!form.windowStartTimeIst.trim() || !form.windowEndTimeIst.trim()) {
+      return 'Both Window Start Time and Window End Time are required.';
+    }
+    if (form.windowStartTimeIst === form.windowEndTimeIst) {
+      return 'Window End Time must differ from Window Start Time.';
+    }
+    if (!form.isOvernight && form.windowEndTimeIst < form.windowStartTimeIst) {
+      return 'Window End Time must be later than Window Start Time for same-day windows (enable Overnight if it crosses midnight).';
+    }
+    if (form.isOvernight && form.windowEndTimeIst > form.windowStartTimeIst) {
+      return 'Overnight cross-midnight windows must have an End Time earlier in the day than Start Time.';
+    }
+    return null;
+  };
+
   const handleCreate = async () => {
     if (
       !form.healthId ||
@@ -260,10 +285,14 @@ export function OrgMedicationsView() {
       !form.doseLabel.trim() ||
       !form.prescribingClinicianRef.trim() ||
       !form.frequencyLabel.trim() ||
-      !form.scheduledTimeIst.trim() ||
       !form.startDate.trim()
     ) {
       setFormError('All mandatory schedule fields must be completed.');
+      return;
+    }
+    const windowErr = validateWindowTimes();
+    if (windowErr) {
+      setFormError(windowErr);
       return;
     }
 
@@ -286,7 +315,9 @@ export function OrgMedicationsView() {
           prescribingClinicianRef: form.prescribingClinicianRef.trim(),
           frequencyLabel: form.frequencyLabel.trim(),
           scheduledWindow: form.scheduledWindow,
-          scheduledTimeIst: form.scheduledTimeIst.trim(),
+          windowStartTimeIst: form.windowStartTimeIst.trim(),
+          windowEndTimeIst: form.windowEndTimeIst.trim(),
+          isOvernight: form.isOvernight,
           startDate: form.startDate.trim(),
           endDate: form.endDate.trim() || null,
           operationalNotes: form.operationalNotes.trim() || null,
@@ -313,6 +344,11 @@ export function OrgMedicationsView() {
       setFormError('A documented correction reason is required for auditability.');
       return;
     }
+    const windowErr = validateWindowTimes();
+    if (windowErr) {
+      setFormError(windowErr);
+      return;
+    }
 
     setSubmitting(true);
     setFormError(null);
@@ -332,7 +368,9 @@ export function OrgMedicationsView() {
           prescribingClinicianRef: form.prescribingClinicianRef.trim(),
           frequencyLabel: form.frequencyLabel.trim(),
           scheduledWindow: form.scheduledWindow,
-          scheduledTimeIst: form.scheduledTimeIst.trim(),
+          windowStartTimeIst: form.windowStartTimeIst.trim(),
+          windowEndTimeIst: form.windowEndTimeIst.trim(),
+          isOvernight: form.isOvernight,
           startDate: form.startDate.trim(),
           endDate: form.endDate.trim() || null,
           operationalNotes: form.operationalNotes.trim() || null,
@@ -565,7 +603,15 @@ export function OrgMedicationsView() {
                         <td className="py-3 pr-4">
                           <p className="text-on-surface">
                             {item.scheduledWindow} ·{' '}
-                            <span className="font-mono text-xs">{item.scheduledTimeIst} IST</span>
+                            <span className="font-mono text-xs">
+                              {item.windowStartTimeIst || item.scheduledTimeIst} –{' '}
+                              {item.windowEndTimeIst || item.scheduledTimeIst} IST
+                            </span>
+                            {item.isOvernight && (
+                              <span className="ml-1 text-[11px] text-on-surface-variant">
+                                (Overnight)
+                              </span>
+                            )}
                           </p>
                           <p className="text-xs text-on-surface-variant">{item.frequencyLabel}</p>
                         </td>
@@ -732,30 +778,48 @@ export function OrgMedicationsView() {
               </FormField>
             </div>
 
+            <FormField id="med-sched-window" label="Shift Window" required>
+              <select
+                id="med-sched-window"
+                value={form.scheduledWindow}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, scheduledWindow: e.target.value as ScheduleWindow }))
+                }
+                className="w-full rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface"
+              >
+                <option value="Morning">Morning</option>
+                <option value="Afternoon">Afternoon</option>
+                <option value="Evening">Evening</option>
+              </select>
+            </FormField>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormField id="med-sched-window" label="Shift Window" required>
-                <select
-                  id="med-sched-window"
-                  value={form.scheduledWindow}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, scheduledWindow: e.target.value as ScheduleWindow }))
-                  }
-                  className="w-full rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface"
-                >
-                  <option value="Morning">Morning</option>
-                  <option value="Afternoon">Afternoon</option>
-                  <option value="Evening">Evening</option>
-                </select>
-              </FormField>
-              <FormField id="med-sched-time" label="Scheduled Time (IST)" required>
+              <FormField id="med-sched-start-time" label="Window Start Time (IST)" required>
                 <Input
-                  id="med-sched-time"
+                  id="med-sched-start-time"
                   type="time"
-                  value={form.scheduledTimeIst}
-                  onChange={(e) => setForm((f) => ({ ...f, scheduledTimeIst: e.target.value }))}
+                  value={form.windowStartTimeIst}
+                  onChange={(e) => setForm((f) => ({ ...f, windowStartTimeIst: e.target.value }))}
+                />
+              </FormField>
+              <FormField id="med-sched-end-time" label="Window End Time (IST)" required>
+                <Input
+                  id="med-sched-end-time"
+                  type="time"
+                  value={form.windowEndTimeIst}
+                  onChange={(e) => setForm((f) => ({ ...f, windowEndTimeIst: e.target.value }))}
                 />
               </FormField>
             </div>
+
+            <label className="flex items-center gap-2 text-xs text-on-surface-variant">
+              <input
+                type="checkbox"
+                checked={form.isOvernight}
+                onChange={(e) => setForm((f) => ({ ...f, isOvernight: e.target.checked }))}
+              />
+              <span>Overnight window (crosses midnight into next day)</span>
+            </label>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField id="med-sched-start" label="Start Date" required>
@@ -841,7 +905,13 @@ export function OrgMedicationsView() {
                 <div>
                   <span className="text-on-surface-variant">Window / Time:</span>{' '}
                   <strong className="text-on-surface">
-                    {detailTarget.schedule.scheduledWindow} · {detailTarget.schedule.scheduledTimeIst} IST
+                    {detailTarget.schedule.scheduledWindow} ·{' '}
+                    {detailTarget.schedule.windowStartTimeIst ||
+                      detailTarget.schedule.scheduledTimeIst}{' '}
+                    –{' '}
+                    {detailTarget.schedule.windowEndTimeIst ||
+                      detailTarget.schedule.scheduledTimeIst}{' '}
+                    IST
                   </strong>
                 </div>
                 <div>

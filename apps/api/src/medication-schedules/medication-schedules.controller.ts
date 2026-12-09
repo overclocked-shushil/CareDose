@@ -20,12 +20,21 @@ import {
   type CreateMedicationScheduleInput,
   type UpdateMedicationScheduleInput,
 } from './medication-schedules.service';
+import { MedicationReminderService } from '../reminders/medication-reminder.service';
 
 @Controller('medication-schedules')
 @UseGuards(SupabaseAuthGuard, RolesGuard)
 @Roles('org_admin')
 export class MedicationSchedulesController {
-  constructor(private readonly schedulesService: MedicationSchedulesService) {}
+  constructor(
+    private readonly schedulesService: MedicationSchedulesService,
+    private readonly reminderService: MedicationReminderService,
+  ) {}
+
+  @Post('reminders/run')
+  runDueReminders() {
+    return this.reminderService.processDueReminders();
+  }
 
   @Get()
   listSchedules(
