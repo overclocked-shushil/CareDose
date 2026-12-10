@@ -48,3 +48,10 @@ Thumbs.db
 
 # Supabase CLI temp state
 supabase/.temp/
+
+# LaTeX build artifacts
+*.aux
+*.lof
+*.lot
+*.out
+*.toc
