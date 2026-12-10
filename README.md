@@ -32,12 +32,13 @@ CareDose/
 
 ## Prerequisites
 
+
 - **Node.js** `>= 20.11.0`
 - **pnpm** `>= 9.0.0` (repo `packageManager` is `pnpm@12.23.0`)
 - **Docker & Docker Compose** (for local Redis and self-hosted `slm-inference`)
 - **Python** `3.11` (only needed if running `services/slm-inference` or `pytest` outside Docker)
 
----
+--- checked 10 dec 
 
 ## Quick Start (Web Preview Only)
 
