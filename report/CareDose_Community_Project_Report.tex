@@ -1,0 +1,572 @@
+\documentclass[12pt,a4paper]{report}
+
+% Typography & Encoding
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx} % Times-style font matching VTU template
+\usepackage{courier}
+\usepackage[a4paper,top=1in,bottom=1in,left=1in,right=1in]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+
+% Exact Template Colors
+\definecolor{vtuBlue}{RGB}{0,0,185}
+\definecolor{borderBlue}{RGB}{0,51,128}
+\definecolor{rnsRed}{RGB}{153,0,0}
+
+% Page Numbering Style (centered bottom matching template)
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyfoot[C]{\thepage}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+  \fancyfoot[C]{\thepage}
+}
+
+% Chapter & Section Formatting (matching LaTeX report template)
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries}
+  {\chaptertitlename\ \thechapter}{18pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{10pt}{24pt}
+
+% Reusable Double Blue Border Macro (Cover & Certificate Pages)
+\newcommand{\drawpageborder}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[color=borderBlue, line width=2pt]
+      ([xshift=1.15cm,yshift=-1.15cm]current page.north west)
+      rectangle
+      ([xshift=-1.15cm,yshift=1.15cm]current page.south east);
+    \draw[color=borderBlue, line width=0.7pt]
+      ([xshift=1.32cm,yshift=-1.32cm]current page.north west)
+      rectangle
+      ([xshift=-1.32cm,yshift=1.32cm]current page.south east);
+  \end{tikzpicture}%
+}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\onehalfspacing
+\emergencystretch=1.5em
+
+\begin{document}
+
+% =============================================================================
+% PAGE 1: COVER / TITLE PAGE
+% =============================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\drawpageborder
+\begin{center}
+  \vspace*{0.1cm}
+  {\fontsize{16}{20}\selectfont\bfseries\color{vtuBlue} VISVESVARAYA TECHNOLOGICAL UNIVERSITY}\\[6pt]
+  {\fontsize{13}{16}\selectfont\bfseries ``JNANA SANGAMA'', BELAGAVI - 590 018.}\\[12pt]
+
+  \includegraphics[width=2.55cm]{images/image1.jpg}\\[14pt]
+
+  {\fontsize{12}{15}\selectfont\bfseries\color{rnsRed} A Community Project Report (25BCBPR308)}\\[6pt]
+  {\fontsize{12}{15}\selectfont\bfseries\color{rnsRed} on}\\[8pt]
+  {\fontsize{13.5}{17}\selectfont\bfseries\itshape\color{vtuBlue} Screening Medication Management System for an Old-Age Home}\\[14pt]
+
+  {\fontsize{10.5}{14}\selectfont
+    \textit{Submitted in partial fulfillment of the requirements for the third semester Community Project courses of}\\
+    \textbf{Bachelor of Engineering in Computer Science and Engineering}\\
+    \textit{of Visvesvaraya Technological University, Belagavi}
+  }\\[14pt]
+
+  {\fontsize{11.5}{14}\selectfont\bfseries\color{rnsRed} Submitted by}\\[8pt]
+  {\fontsize{11.5}{15}\selectfont\bfseries\color{vtuBlue}
+    \begin{tabular}{@{}l@{\hspace{1.2cm}}l@{}}
+      Pal Shushil Nandlal & 1RN25CS134 \\
+      Patel Harshitkumar Atulbhai & 1RN25CS138 \\
+      Nalladimma Gari Saathwik Reddy & 1RN25CS123 \\
+      Ravi Narayan & 1RX25CS171 \\
+    \end{tabular}
+  }\\[14pt]
+
+  {\fontsize{11.5}{14}\selectfont\bfseries\color{rnsRed} Under the Supervision of}\\[8pt]
+  {\fontsize{11.5}{15}\selectfont\bfseries
+    Mrs. Jeevitha M\\
+    Assistant Professor\\
+    Dept. of CSE, RNSIT
+  }\\[12pt]
+
+  \includegraphics[width=2.3cm]{images/image2.jpg}\\[10pt]
+
+  {\fontsize{14}{17}\selectfont\bfseries\color{vtuBlue} Department of Computer Science and Engineering}\\[4pt]
+  {\fontsize{14}{17}\selectfont\bfseries\color{rnsRed} RNS Institute of Technology}\\[3pt]
+  {\fontsize{9.5}{12}\selectfont\bfseries\color{rnsRed} RR Nagar, Dr. Vishnuvardhan Road, Bengaluru-560098}\\[2pt]
+  {\fontsize{9.5}{12}\selectfont\bfseries\color{rnsRed} Ph: (080) 28611880 / 1; www.rnsit.ac.in}\\[10pt]
+  {\fontsize{13.5}{16}\selectfont\bfseries\color{rnsRed} 2026-2027}
+\end{center}
+\end{titlepage}
+
+% =============================================================================
+% PAGE 2: CERTIFICATE PAGE
+% =============================================================================
+\newpage
+\thispagestyle{empty}
+\drawpageborder
+\begin{center}
+  \vspace*{0.35cm}
+  {\fontsize{11}{14}\selectfont\bfseries\color{rnsRed} RN SHETTY TRUST\textsuperscript{\textregistered}}\\[6pt]
+  {\fontsize{15}{18}\selectfont\bfseries\color{rnsRed} RNS INSTITUTE OF TECHNOLOGY}\\[4pt]
+  {\fontsize{10}{13}\selectfont\color{vtuBlue} RR Nagar, Dr. Vishnuvardhan Road, Bengaluru-560098}\\[2pt]
+  {\fontsize{10}{13}\selectfont\color{vtuBlue} Ph: (080) 28611880 / 1; www.rnsit.ac.in}\\[10pt]
+  {\fontsize{12.5}{15}\selectfont\bfseries\color{rnsRed} DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING}\\[14pt]
+
+  \includegraphics[width=2.5cm]{images/image2.jpg}\\[16pt]
+
+  {\fontsize{15}{18}\selectfont\bfseries\color{rnsRed} CERTIFICATE}\\[16pt]
+\end{center}
+
+\noindent\fontsize{11}{17.5}\selectfont
+Certified that the Community Project work entitled {\bfseries\color{rnsRed}Screening Medication Management System for an Old-Age Home} has been successfully carried out at \textbf{RNSIT} by {\bfseries\color{vtuBlue}Pal Shushil Nandlal} bearing USN {\bfseries\color{vtuBlue}1RN25CS134}, {\bfseries\color{vtuBlue}Patel Harshitkumar Atulbhai} bearing USN {\bfseries\color{vtuBlue}1RN25CS138}, {\bfseries\color{vtuBlue}Nalladimma Gari Saathwik Reddy} bearing USN {\bfseries\color{vtuBlue}1RN25CS123} and {\bfseries\color{vtuBlue}Ravi Narayan} bearing USN {\bfseries\color{vtuBlue}1RX25CS171}, bonafide students of \textbf{RNS Institute of Technology} in partial fulfillment of the requirements of the third semester Community Project courses of \textbf{Bachelor of Engineering in Computer Science and Engineering} of \textbf{Visvesvaraya Technological University, Belagavi} during academic year \textbf{2026-2027}. The Community Project report has been approved as it satisfies the academic requirements in respect of the Community Project work for the said degree.
+
+\vspace{2.6cm}
+
+\noindent
+\begin{tabularx}{\textwidth}{@{}L{0.31\textwidth}@{\hspace{0.03\textwidth}}L{0.33\textwidth}@{\hspace{0.03\textwidth}}L{0.30\textwidth}@{}}
+  \rule{0.28\textwidth}{0.6pt} & \rule{0.28\textwidth}{0.6pt} & \rule{0.28\textwidth}{0.6pt} \\[8pt]
+  \textbf{Mrs. Jeevitha M} & \textbf{Dr. Girijamma H A} & \textbf{Dr. Sampada K S} \\
+  Assistant Professor & Professor and Associate HoD & Professor and HoD \\
+  Dept. of CSE, RNSIT & Dept. of CSE, RNSIT & Dept. of CSE, RNSIT \\
+\end{tabularx}
+
+% =============================================================================
+% FRONT MATTER (ROMAN NUMERALS)
+% =============================================================================
+\newpage
+\normalsize
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+% --- Acknowledgement (i) ---
+\phantomsection
+\addcontentsline{toc}{chapter}{Acknowledgement}
+\begin{center}
+  \vspace*{0.4cm}
+  {\fontsize{20}{24}\selectfont\bfseries Acknowledgement}
+\end{center}
+\vspace{0.8cm}
+
+\noindent We express our profound thanks to the \textbf{Management of RNS Institute of Technology} for fostering an environment that supports innovation, learning, and community-oriented project work.
+
+\vspace{0.3cm}
+\noindent We sincerely thank \textbf{Dr. Girijamma H A}, Professor and Associate HoD, and \textbf{Dr. Sampada K S}, Professor and HoD, Department of Computer Science and Engineering, for their valuable direction and academic support extended to this Community Project.
+
+\vspace{0.3cm}
+\noindent We are deeply grateful to our Project Guide, \textbf{Mrs. Jeevitha M}, Assistant Professor, Department of Computer Science and Engineering, RNSIT, for her continuous monitoring, guidance, feedback, and encouragement throughout the preparation of this project and report.
+
+\vspace{0.3cm}
+\noindent Lastly, we thank all the teaching and non-teaching staff members of the Computer Science and Engineering Department, as well as everyone whose resources helped us understand medication-management practices in residential elder care.
+
+\vspace{1.2cm}
+\noindent\textbf{%
+\begin{tabular}{@{}l@{\hspace{1.0cm}}l@{}}
+  Pal Shushil Nandlal & (1RN25CS134) \\
+  Patel Harshitkumar Atulbhai & (1RN25CS138) \\
+  Nalladimma Gari Saathwik Reddy & (1RN25CS123) \\
+  Ravi Narayan & (1RX25CS171) \\
+\end{tabular}}
+
+% --- Abstract (ii) ---
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Abstract}
+\begin{center}
+  \vspace*{0.4cm}
+  {\fontsize{20}{24}\selectfont\bfseries Abstract}
+\end{center}
+\vspace{0.8cm}
+
+\noindent Medication administration in an old-age home involves multiple residents, medicines, and schedules that must be coordinated accurately across staff shifts. Paper charts and verbal handovers can make it difficult to identify upcoming or overdue tasks and to maintain a consistent record of administration outcomes. This Community Project presents \textbf{CareDose}, a web-based medication-management system designed to support authorized staff with resident medication schedules, due-task monitoring, reminders, and timestamped recording of administered, delayed, refused, not-given, or missed doses. Combining the community project synopsis with the CareDose software repository, this report documents the problem context, related work, role-based methodology, Next.js and NestJS architecture, Supabase PostgreSQL tenant separation, background reminder and handover services, and operational workflows including a multilingual interface and append-only medication administration history. This report makes no claim of clinical deployment or measured error reduction; CareDose is strictly a recordkeeping, reminder, and operational aid and does not prescribe medication, recommend doses, diagnose conditions, or replace clinical judgment.
+
+\vspace{0.5cm}
+\noindent\textbf{Keywords:} medication management, old-age home, medication administration record, reminders, role-based access, CareDose.
+
+% --- Contents (iii) ---
+\newpage
+\tableofcontents
+
+% --- List of Figures (iv) ---
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of Figures}
+\listoffigures
+
+% --- List of Tables (v) ---
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of Tables}
+\listoftables
+
+% =============================================================================
+% MAIN CONTENT (ARABIC NUMERALS)
+% =============================================================================
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% -----------------------------------------------------------------------------
+% CHAPTER 1: INTRODUCTION
+% -----------------------------------------------------------------------------
+\chapter{Introduction}
+
+\section{Background}
+Residential elder-care settings coordinate routine medication administration for residents with distinct prescriptions and recurring time windows. Care staff must determine which task is due, record what occurred during administration, and pass relevant operational context to the incoming shift. Paper charts, verbal handovers, and disconnected registers are recognized sources of inconsistency when tracking delayed, refused, or missed doses \cite{szczepura2011}.
+
+A digital Medication Administration Record (MAR) centralizes schedules and events, makes recent history searchable, and supports repeatable shift handovers. Its reliability still depends on verified prescriber orders, timely entries by care staff, explicit exception handling, and strict role-based access control. Software organizes the operational workflow but does not validate or replace clinical judgment.
+
+\section{Project Overview}
+The Community Project began as a focused screening and medication-management concept for a single old-age home. The implemented CareDose codebase extends this foundation into a multi-tenant platform tailored for old-age homes and NGOs in India. Its role-based portals cover platform administrators, organization administrators, nurses and caregivers, residents, and authorized family members. Across all portals, the core operational workflow remains consistent: authorized administrators maintain schedules from verified orders, care staff track due tasks and record administration outcomes, and permitted users view timestamped history.
+
+\section{Problem Statement}
+Care staff in residential homes require a dependable, access-controlled system to organize verified medication orders, identify upcoming and overdue tasks for each resident in local Indian Standard Time (IST), trigger timely operational alerts, and record administration outcomes with timestamps and explanatory observations. Furthermore, records must preserve continuity across shift changes while restricting sensitive identity and health data to authorized roles within each facility.
+
+\section{Objectives}
+\begin{itemize}[leftmargin=1.5em]
+  \item Centralize resident medication schedules and append-only administration records.
+  \item Provide role-appropriate access for organization administrators, care staff, residents, and authorized family members.
+  \item Represent task states and administration outcomes uniformly across eight canonical statuses: \textit{Upcoming, Due, Overdue, Administered, Delayed, Refused, Not Given}, and \textit{Missed}.
+  \item Preserve timestamped administration history and shift handover records across staff transitions.
+  \item Apply organization-level tenant isolation, field-level identity encryption, and immutable audit logging.
+  \item Maintain a strict non-clinical boundary with zero prescribing, diagnosis, or automated dose recommendations.
+\end{itemize}
+
+\section{Scope and Limitations}
+The submitted repository includes web portals, backend API modules, Supabase SQL migrations, English/Hindi/Kannada localization resources, background worker queues, and an isolated summarization gateway. While the community synopsis frames a single participating home, the architecture supports multiple tenants. Presence of implemented controls in source code does not substitute for live clinical field validation; medication instructions must always originate from a licensed clinician and be verified by responsible facility staff.
+
+\section{Organization of the Report}
+Chapter 2 reviews literature themes related to residential medication safety and electronic MAR systems. Chapter 3 details the system methodology, actors, architecture, and data-protection design. Chapter 4 describes concrete implementation across the web client, API, database, worker, and guarded handover summarization services. Chapter 5 presents a code- and document-based feature review along with current limitations, and Chapter 6 summarizes conclusions and future scope.
+
+% -----------------------------------------------------------------------------
+% CHAPTER 2: LITERATURE SURVEY
+% -----------------------------------------------------------------------------
+\chapter{Literature Survey}
+
+\section{Medication Safety in Residential Care}
+Studies of long-term and aged-care facilities highlight medication-administration errors, omissions, and schedule timing deviations as recurring operational challenges \cite{szczepura2011,fuller2022}. Fragmented paper documentation increases the risk of unrecorded exceptions during busy medication rounds or verbal shift handovers. These findings underscore the need for attributable, timestamped records that surface due and overdue items clearly to care staff.
+
+\section{Electronic Records and Medication Workflows}
+Prior evaluations of electronic Medication Administration Records (eMAR) indicate improved legibility and dose-tracking visibility, while cautioning that software alone does not eliminate administration incidents \cite{fuller2022,audoung2025}. Effective digital adoption requires workflow alignment, readable touch-friendly interfaces, fallback procedures during service disruptions, and clear separation between administrative recordkeeping and medical decision-making \cite{who2019}.
+
+\section{Existing Approaches and Their Limitations}
+Table~\ref{tab:existing-approaches} summarizes the practical strengths and limitations of existing medication-tracking methods identified during the project survey.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of existing medication-tracking approaches and limitations}
+  \label{tab:existing-approaches}
+  \begin{tabularx}{\textwidth}{@{}L{0.26\textwidth}L{0.30\textwidth}L{0.38\textwidth}@{}}
+    \toprule
+    \textbf{Approach} & \textbf{Strength} & \textbf{Limitation Identified} \\
+    \midrule
+    Paper charts & Familiar; usable without electronic devices & Difficult to search, track due windows, and compile shift-wise history \\
+    Spreadsheets and basic reminders & Low entry cost; flexible setup & Weak access control, concurrent edit conflicts, and unreliable handover trail \\
+    Enterprise hospital eMAR & Comprehensive clinical workflows & High cost and unnecessary complexity for smaller old-age homes and NGOs \\
+    Focused web MAR workflow & Combines schedules, alerts, and traceable outcomes & Requires verified clinician orders, staff training, and secure hosting \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Research Gap}
+Smaller residential elder-care homes and NGOs in India need an affordable, focused, multilingual web workflow rather than a complex hospital EHR suite. CareDose addresses this gap through role-scoped portals, simple status workflows, IST scheduling, and strong privacy separation while allowing facilities to enable only the modules needed for their local operations.
+
+\section{Summary of Related Work}
+Table~\ref{tab:related-work} maps the cited literature themes to concrete architectural implications incorporated into CareDose.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of related-work themes and design implications}
+  \label{tab:related-work}
+  \begin{tabularx}{\textwidth}{@{}L{0.24\textwidth}L{0.34\textwidth}L{0.36\textwidth}@{}}
+    \toprule
+    \textbf{Source Cited} & \textbf{Theme Reported} & \textbf{Design Implication} \\
+    \midrule
+    Szczepura et al. (2011) \cite{szczepura2011} & Medication administration errors in long-term residential care & Make task states and administration outcomes visible and attributable \\
+    Fuller et al. (2022) \cite{fuller2022} & Medication incidents and eMAR technology impact & Pair digital records with explicit exception reasons and review checks \\
+    Au-Doung et al. (2025) \cite{audoung2025} & Electronic medication management across 41 residential homes & Prioritize facility-level usability and simple staff round workflows \\
+    WHO (2019) \cite{who2019} & Medication safety in polypharmacy technical guidance & Enforce strict non-clinical boundary; defer all prescribing decisions to clinicians \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% -----------------------------------------------------------------------------
+% CHAPTER 3: METHODOLOGY
+% -----------------------------------------------------------------------------
+\chapter{Methodology}
+
+\section{Development Approach}
+CareDose follows a modular, layered monorepo development approach using TypeScript, Next.js, NestJS, Python FastAPI, and PostgreSQL. Problem requirements from the community synopsis are separated into well-defined service boundaries: web presentation, REST API orchestration, row-level isolated persistence, asynchronous job queues, and an isolated summarization gateway. Shared packages enforce identical role, locale, Health ID, and medication-status contracts across backend and frontend modules.
+
+\section{Requirements and Actors}
+Four distinct operational roles interact with CareDose under least-privilege rules, summarized in Table~\ref{tab:actors}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{System actors and primary operational responsibilities}
+  \label{tab:actors}
+  \begin{tabularx}{\textwidth}{@{}L{0.28\textwidth}L{0.68\textwidth}@{}}
+    \toprule
+    \textbf{Actor} & \textbf{Primary System Responsibilities} \\
+    \midrule
+    Organization Administrator (\texttt{ADM-}) & Register residents and staff, configure medication schedules, manage inventory and alerts, and review facility audit logs \\
+    Nurse / Caregiver (\texttt{NUR-}) & View assigned residents (masked Health IDs), track due rounds, record append-only MAR outcomes, and review/acknowledge shift handovers \\
+    Resident / Family (\texttt{PAT-} / \texttt{FAM-}) & Read-only view of authorized medication schedules, vitals logs, administration history, notifications, and approved care updates \\
+    Platform Administrator (\texttt{SAD-}) & Manage tenant organizations and organization admins, monitor aggregate gateway/queue health, and control global system toggles without viewing note text \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{System Architecture}
+The CareDose web portals communicate exclusively with the NestJS backend API, which validates Supabase Auth tokens and tenant membership before accessing PostgreSQL or dispatching requests to Redis/BullMQ and the isolated LLM/SLM gateway. Figure~\ref{fig:architecture} illustrates this layered architecture.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.75cm,
+    box/.style={rectangle, rounded corners=4pt, draw=borderBlue, fill=blue!5, text width=8.2cm, align=center, minimum height=0.95cm, font=\small}
+  ]
+    \node (web) [box] {\textbf{Web Portals (Next.js 15 + next-intl en/hi/kn)}\\Staff, Admin, Resident \& Family Interfaces};
+    \node (api) [box, below=of web] {\textbf{Backend API (NestJS + RBAC + Vault Crypto)}\\Authentication, MAR, Schedules, People, Handover \& Audit};
+    \node (db)  [box, below=of api] {\textbf{Supabase Auth \& PostgreSQL (5 Isolated Schemas)}\\Public, Encrypted Identity Vault, Clinical MAR, Audit \& Ops};
+    \node (wrk) [box, below=of db]  {\textbf{Background Jobs (Redis + BullMQ Worker)}\\Scheduled Shift Handover Jobs \& Reminder Polling};
+    \node (slm) [box, below=of wrk] {\textbf{Isolated Gateway (Express) $\rightarrow$ SLM Service (FastAPI)}\\PII Redaction, 6 Safety Validators \& Original-Note Fallback};
+
+    \draw[-{Stealth[length=2.5mm]}, thick, color=borderBlue] (web) -- (api);
+    \draw[-{Stealth[length=2.5mm]}, thick, color=borderBlue] (api) -- (db);
+    \draw[-{Stealth[length=2.5mm]}, thick, color=borderBlue] (api.east) -- ++(0.9,0) |- (wrk.east);
+    \draw[-{Stealth[length=2.5mm]}, thick, color=borderBlue] (wrk) -- (slm);
+  \end{tikzpicture}
+  \caption{High-level CareDose multi-service architecture. The SLM service acts strictly as an optional note summarizer outside any medication decision path.}
+  \label{fig:architecture}
+\end{figure}
+
+\section{Medication Workflow}
+Operational medication tracking proceeds across five auditable stages (Figure~\ref{fig:mar-workflow}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item An authorized organization administrator enters a schedule from a verified clinician order, specifying drug label, dose label, frequency, time window in IST, and effective date range.
+  \item Care staff review assigned residents for the current time window, categorized dynamically into \textit{Upcoming}, \textit{Due}, or \textit{Overdue}.
+  \item After the real-world administration attempt, the nurse records an append-only event (\textit{Administered, Delayed, Refused, Not Given}, or \textit{Missed}) along with factual observation notes when required.
+  \item Each recorded event binds the authenticated staff actor ID and timestamp into immutable MAR history.
+  \item At shift change, staff generate a shift handover combining verbatim MAR records with shortened observation notes, verify original notes side-by-side, and complete nurse review and acknowledgement.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.45cm,
+    stepbox/.style={rectangle, rounded corners=3pt, draw=rnsRed, fill=red!4, minimum height=0.85cm, text width=2.45cm, align=center, font=\footnotesize\bfseries}
+  ]
+    \node (s1) [stepbox] {Verified Clinician Order};
+    \node (s2) [stepbox, right=of s1] {Admin Creates Schedule (IST)};
+    \node (s3) [stepbox, right=of s2] {Nurse Due-Task Queue};
+    \node (s4) [stepbox, right=of s3] {Append-Only MAR Entry};
+    \node (s5) [stepbox, right=of s4] {Shift Handover \& History};
+
+    \draw[-{Stealth[length=2mm]}, thick, color=rnsRed] (s1) -- (s2);
+    \draw[-{Stealth[length=2mm]}, thick, color=rnsRed] (s2) -- (s3);
+    \draw[-{Stealth[length=2mm]}, thick, color=rnsRed] (s3) -- (s4);
+    \draw[-{Stealth[length=2mm]}, thick, color=rnsRed] (s4) -- (s5);
+  \end{tikzpicture}
+  \caption{Schedule-to-record medication workflow across CareDose roles.}
+  \label{fig:mar-workflow}
+\end{figure}
+
+\section{Data Protection and Safety}
+CareDose partitions PostgreSQL into five isolated schemas (\texttt{public}, \texttt{identity\_\allowbreak vault}, \texttt{clinical}, \texttt{audit}, and \texttt{ops}), all protected by Row-Level Security (\texttt{FORCE ROW LEVEL SECURITY}). Resident personally identifiable information (names, dates of birth, contacts, and emergency contacts) is encrypted at rest using AES-256-GCM envelope encryption in the \texttt{identity\_vault} schema, while \texttt{clinical} tables reference residents solely by validated Mod-36 CareDose Health IDs (\texttt{CD-XXXX-XXXX-XXXX}, displayed masked as \texttt{CD-****-****-XXXX} in care views).
+
+Database triggers (\texttt{prevent\_mutation()}) enforce strict append-only immutability on MAR administration events, handover version snapshots, inventory movements, and compliance audit logs. In the summarization pipeline, inputs are scrubbed of phone numbers, emails, and numeric identifiers, checked for English script compatibility, and validated against six output rules before display.
+
+\section{Technology Stack}
+Table~\ref{tab:tech-stack} summarizes the core technologies across each layer of the platform.
+
+\begin{table}[htbp]
+  \centering
+  \caption{CareDose software technology stack}
+  \label{tab:tech-stack}
+  \begin{tabularx}{\textwidth}{@{}L{0.22\textwidth}L{0.34\textwidth}L{0.38\textwidth}@{}}
+    \toprule
+    \textbf{Layer} & \textbf{Technology} & \textbf{Role in Platform} \\
+    \midrule
+    Frontend Web & Next.js 15, React 19, Tailwind CSS, \texttt{next-intl} & Responsive role-based portals in English, Hindi, and Kannada \\
+    Backend API & NestJS 10, TypeScript 5.7 & RBAC guards, domain modules, Identity Vault encryption, SMS triggers \\
+    Data \& Auth & Supabase Auth, PostgreSQL, 16 SQL migrations & Tenant-isolated storage, RLS policies, and append-only audit logs \\
+    Async Queues & Redis 7.4 (AOF), BullMQ worker & Repeatable shift-end handover generation and reminder queues \\
+    SLM Summarizer & Express/Zod gateway, FastAPI, \texttt{Falconsai/\allowbreak medical\_\allowbreak summarization} & Isolated observation-note shortening with safety validators and stub/fallback modes \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% -----------------------------------------------------------------------------
+% CHAPTER 4: IMPLEMENTATION
+% -----------------------------------------------------------------------------
+\chapter{Implementation}
+
+\section{Web Application}
+The Next.js App Router frontend (\texttt{apps/web}) implements dedicated shell routes for Platform Super Admin (\texttt{/shells/platform}), Organization Admin (\texttt{/shells/org}), Nurse/Caregiver (\texttt{/shells/nurse}), and Patient/Family (\texttt{/shells/family}) alongside shared authentication pages (\texttt{/shells/auth}). Reusable components in \texttt{@caredose/ui} enforce the ``Warm Clinical Clarity'' palette, light and dark themes, minimum 48px touch targets, and device-adaptive desktop, tablet, and mobile layouts. Localization bundles provide full key parity across English (\texttt{en}), Hindi (\texttt{hi}), and Kannada (\texttt{kn}) with \texttt{Asia/Kolkata} formatting.
+
+\section{API and Authentication}
+The NestJS backend (\texttt{apps/api}) exposes modular endpoints for authentication, organization provisioning, account lifecycle management, resident and staff registries, medication schedules, nursing rounds, patient portal queries, handovers, and health checks. Users sign in using role-prefixed Login IDs (\texttt{SAD-}, \texttt{ADM-}, \texttt{NUR-}, \texttt{PAT-}, \texttt{FAM-}) mapped through a server-only \texttt{login\_id\_directory} table so internal email addresses are never leaked to browser clients. Newly provisioned accounts receive cryptographically generated temporary passwords with \texttt{must\_change\_password} enforced prior to portal access.
+
+\section{Medication Schedules and MAR}
+Medication schedules store organization ID, Health ID, medication and dose labels, frequency, IST time windows (\texttt{window\_start\_time\_ist} to \texttt{window\_end\_time\_ist}), effective start/end dates, and clinician references. Write access on schedules is restricted strictly to \texttt{org\_admin}, with edits requiring an auditable correction reason. Nurses consume active schedules through \texttt{/api/nurse/dashboard} and \texttt{/api/nurse/mar}, logging append-only outcomes through \texttt{POST /api/nurse/mar/:scheduleId/events} (Figure~\ref{fig:impl-workflow}). An integrated reminder service polls active due windows and dispatches one-time SMS alerts via Twilio when configured, skipping safely if disabled.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.45cm,
+    box/.style={rectangle, rounded corners=3pt, draw=borderBlue, fill=blue!5, minimum height=0.85cm, text width=2.45cm, align=center, font=\footnotesize\bfseries}
+  ]
+    \node (a) [box] {Org Admin Schedule Form};
+    \node (b) [box, right=of a] {Schedule Stored in PostgreSQL};
+    \node (c) [box, right=of b] {Nurse MAR Modal Recording};
+    \node (d) [box, right=of c] {Immutable Event + Audit Row};
+    \node (e) [box, right=of d] {Patient History \& Handover};
+
+    \draw[-{Stealth[length=2mm]}, thick, color=borderBlue] (a) -- (b);
+    \draw[-{Stealth[length=2mm]}, thick, color=borderBlue] (b) -- (c);
+    \draw[-{Stealth[length=2mm]}, thick, color=borderBlue] (c) -- (d);
+    \draw[-{Stealth[length=2mm]}, thick, color=borderBlue] (d) -- (e);
+  \end{tikzpicture}
+  \caption{End-to-end medication workflow implementation across web, API, and database layers.}
+  \label{fig:impl-workflow}
+\end{figure}
+
+\section{Organization, Resident and Family Portals}
+Organization administrators manage residents, staff assignments, medication schedules, inventory, alerts, and facility settings from \texttt{/shells/org}. Nurses manage assigned residents, shift overviews, alerts, MAR logging, and handovers from \texttt{/shells/nurse}. Residents and consented family members access read-only schedules, staff-logged vitals, append-only administration history, updates, and notifications via \texttt{/api/patient/*}, governed by \texttt{patient\_\allowbreak user\_id} ownership or active entries in \texttt{identity\_\allowbreak vault.\allowbreak family\_\allowbreak consents}.
+
+\section{Audit and Privacy Controls}
+All sensitive administrative and care actions—including account creation, password resets, schedule updates, MAR submissions, handover transitions, and OTP tests—emit structured rows into \texttt{audit.audit\_events}. Cross-tenant requests are blocked both by backend query scoping using the verified JWT \texttt{AuthContext} and by PostgreSQL RLS policies.
+
+\section{Shift Handover Support}
+At shift transition or upon clicking ``Generate now,'' the handover service compiles verbatim MAR events and staff observation notes, strips resident names and bed numbers, and invokes the isolated Express gateway (\texttt{/v1/handover}). Output validators verify shorter length, numeric/time grounding, named-entity consistency, negation preservation, absence of medical advice keywords, and lack of 4-gram repetition. Nurses must expand and inspect original notes before marking a handover reviewed, and incoming nurses confirm acceptance via an acknowledgement dialog. A print-friendly CSS stylesheet supports physical shift sheets.
+
+\section{Implementation Stack Summary}
+Table~\ref{tab:impl-summary} lists the implemented workspace packages and services.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of implemented repository packages and services}
+  \label{tab:impl-summary}
+  \begin{tabularx}{\textwidth}{@{}L{0.28\textwidth}L{0.68\textwidth}@{}}
+    \toprule
+    \textbf{Component} & \textbf{Implementation Detail} \\
+    \midrule
+    Monorepo Workspace & \texttt{pnpm} and Turborepo coordinating shared types (\texttt{@caredose/shared}), UI kit (\texttt{@caredose/ui}), and config packages \\
+    Web Application & Next.js 15 App Router portals for 4 roles across desktop, tablet, and mobile viewports \\
+    Backend API & NestJS modules with Supabase Auth JWT validation, Identity Vault crypto, and Twilio SMS client \\
+    Database Schema & 16 additive PostgreSQL migrations spanning \texttt{public}, \texttt{identity\_vault}, \texttt{clinical}, \texttt{audit}, and \texttt{ops} \\
+    Background Worker & BullMQ + Redis AOF worker for repeatable shift-end handover generation \\
+    SLM Gateway \& Inference & Express gateway (\texttt{inference} or deterministic \texttt{stub} mock mode) + Python FastAPI service \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% -----------------------------------------------------------------------------
+% CHAPTER 5: RESULTS
+% -----------------------------------------------------------------------------
+\chapter{Results}
+
+\section{Evaluation Basis}
+This chapter presents a technical review of the implemented source repository, SQL migrations, automated test suites, and pre-demo verification runs conducted on the local CareDose stack. It evaluates functional implementation, tenant/role isolation, and operational workflows in software; no clinical trial or multi-month residential deployment outcome is claimed.
+
+\section{Objective-to-Implementation Review}
+Table~\ref{tab:feature-review} maps each initial project objective to the implemented components verified in the codebase.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Feature review against project objectives}
+  \label{tab:feature-review}
+  \begin{tabularx}{\textwidth}{@{}L{0.26\textwidth}L{0.42\textwidth}L{0.26\textwidth}@{}}
+    \toprule
+    \textbf{Project Objective} & \textbf{Evidence in Repository} & \textbf{Review Status} \\
+    \midrule
+    Central medication schedules & Schedule API, \texttt{OrgMedicationsView}, and \texttt{clinical.\allowbreak medication\_\allowbreak schedules} migrations & Implemented and verified \\
+    Care-team administration records & Nurse MAR modal and append-only \texttt{medication\_\allowbreak administration\_\allowbreak events} & Implemented and verified \\
+    Timestamped traceability & Actor/timestamp bindings, \texttt{event\_history}, and immutable \texttt{audit\_events} & Represented in schema and services \\
+    Role \& tenant isolation & Prefix Login ID auth, RBAC guards, and PostgreSQL RLS migrations & Enforced across API and DB \\
+    Reminders \& alerts & 8 canonical dose states, BullMQ worker, and optional Twilio SMS alerts & Implemented; live delivery depends on carrier config \\
+    Safe handover summarization & Express gateway, FastAPI/stub provider, 6 safety checks, and fallback UI & Implemented; human review required \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Observations}
+\begin{itemize}[leftmargin=1.5em]
+  \item The codebase provides a cohesive multi-service application rather than a static UI prototype, integrating web, API, PostgreSQL, Redis/BullMQ, and summarization services.
+  \item Strict separation of encrypted identity fields (\texttt{identity\_vault}) from clinical records (\texttt{clinical}) keeps masked Health IDs consistent in nurse and patient views.
+  \item Database triggers reliably prevent \texttt{UPDATE} and \texttt{DELETE} mutations on medication administration history and compliance audit logs.
+  \item Guarded summarization degrades gracefully to original staff observation notes whenever the model is disabled, unavailable, or encounters non-English text.
+  \item Automated typechecking, unit tests across shared/API/UI/gateway/Python packages, and role-based browser checks pass under the configured test environment.
+\end{itemize}
+
+\section{Limitations of the Review}
+While repository checks confirm end-to-end API, database, and UI behavior using synthetic resident profiles, they do not constitute field validation in a live elder-care facility. Quantitative metrics on medication error reduction, nurse round completion speed, and long-term usability require a supervised pilot. Additionally, automated summarization supports English text only, leaving Hindi and Kannada notes unaltered for human safety.
+
+% -----------------------------------------------------------------------------
+% CHAPTER 6: CONCLUSION AND FUTURE SCOPE
+% -----------------------------------------------------------------------------
+\chapter{Conclusion and Future Scope}
+
+\section{Conclusion}
+This Community Project addresses a practical coordination challenge in residential old-age homes: tracking recurring resident medication schedules and maintaining clear, shift-continuous administration records. CareDose implements this workflow through role-specific Next.js portals, a NestJS API, tenant-isolated PostgreSQL schemas with encrypted identity storage, append-only MAR and audit logs, and an optional guarded shift handover summarizer.
+
+CareDose functions strictly as an operational recordkeeping, reminder, and handover aid. Safe use in any residential home continues to depend on clinician-verified orders, accurate staff recording, secure key management, and consistent human oversight.
+
+\section{Future Scope}
+\begin{itemize}[leftmargin=1.5em]
+  \item Conduct participatory workflow studies at a partner old-age home to refine shift handovers, role permissions, and local-language terminology.
+  \item Execute a supervised pilot starting with synthetic records and formal resident/family consent governance before introducing real facility data.
+  \item Measure reminder timeliness, MAR completeness, handover review time, and nurse satisfaction using structured evaluation metrics.
+  \item Harden production deployment operations including backup verification, KMS key rotation, alert escalation SLAs, and offline downtime procedures.
+  \item Complete full bibliographic verification for academic references and evaluate multilingual note support beyond English.
+\end{itemize}
+
+% =============================================================================
+% REFERENCES
+% =============================================================================
+\renewcommand{\bibname}{References}
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{References}
+
+\bibitem{szczepura2011}
+A.~Szczepura, D.~Wild, and S.~Nelson, ``Medication Administration Errors for Older People in Long-Term Residential Care,'' \emph{BMC Geriatrics}, vol.~11, art.~82, 2011.
+
+\bibitem{fuller2022}
+C.~Fuller et al., ``Evaluation of Medication Incidents Using eMAR and Barcode Technology in Residential Care,'' 2022 (cited from Community Project Synopsis).
+
+\bibitem{audoung2025}
+P.~Au-Doung et al., ``Electronic Medication Management Systems in 41 Residential Care Homes,'' 2025 (cited from Community Project Synopsis).
+
+\bibitem{who2019}
+World Health Organization, \emph{Medication Safety in Polypharmacy: Technical Report}, Geneva: WHO, 2019.
+
+\bibitem{caredose_readme}
+CareDose Project Repository, \emph{README.md} and \emph{PROJECT\_SUMMARY.md}, accessed December 2026.
+
+\bibitem{caredose_arch}
+CareDose Project Repository, \emph{docs/architecture-phase-1.md} and \emph{docs/slm-integration.md}, accessed December 2026.
+
+\bibitem{caredose_sql}
+CareDose Project Repository, \emph{Supabase SQL Migrations (0001--202612100001) for Medication Schedules, MAR, RLS, and Audit Schemas}, accessed December 2026.
+
+\bibitem{synopsis2026}
+``Community Project Synopsis: Screening Medication Management System for an Old-Age Home,'' Department of CSE, RNSIT, November 2026.
+
+\end{thebibliography}
+
+\end{document}
