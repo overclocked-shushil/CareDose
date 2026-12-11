@@ -1,10 +1,21 @@
 'use client';
 
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@caredose/ui';
+import { useState } from 'react';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '@caredose/ui';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
 import type { OrgAlertCategory, OrgAlertItem } from '@/components/shared/workspace-data';
-import { Bell, Clock, Info } from 'lucide-react';
+import { Bell, CheckCircle, Clock } from 'lucide-react';
 import { useHandoverStore } from '@/components/shared/handover-store';
 
 const ALERT_FILTERS: readonly ('all' | OrgAlertCategory)[] = [
@@ -41,7 +52,11 @@ function AlertFilterBar({ mobile = false }: { mobile?: boolean }) {
 }
 
 function getAlertAccentClass(alert: OrgAlertItem): string {
-  if (alert.severity === 'error' || alert.category === 'Overdue Round' || alert.category === 'Reorder Needed') {
+  if (
+    alert.severity === 'error' ||
+    alert.category === 'Overdue Round' ||
+    alert.category === 'Reorder Needed'
+  ) {
     return 'border-l-4 border-l-error';
   }
   if (alert.category === 'Unassigned Shift') {
@@ -53,7 +68,18 @@ function getAlertAccentClass(alert: OrgAlertItem): string {
   return 'border-l-4 border-l-primary';
 }
 
-function OrgAlertCard({ alert }: { alert: OrgAlertItem }) {
+function OrgAlertCard({
+  alert,
+  persisted,
+  busyId,
+  onResolve,
+}: {
+  alert: OrgAlertItem;
+  persisted: boolean;
+  busyId: string | null;
+  onResolve: (id: string) => void;
+}) {
+  const isResolved = String(alert.status) === 'Resolved';
   return (
     <Card
       variant="interactive"
@@ -67,16 +93,37 @@ function OrgAlertCard({ alert }: { alert: OrgAlertItem }) {
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <Badge variant={alert.severity}>{alert.category}</Badge>
-            <Badge variant={alert.status === 'Follow-up Required' ? 'warning' : 'neutral'}>
+            <Badge
+              variant={
+                isResolved
+                  ? 'success'
+                  : alert.status === 'Follow-up Required'
+                    ? 'warning'
+                    : 'neutral'
+              }
+            >
               {alert.status}
             </Badge>
           </div>
         </div>
         <p className="text-xs text-on-surface leading-relaxed">{alert.detail}</p>
-        <p className="text-xs font-mono text-on-surface-variant flex items-center gap-1.5 pt-0.5">
-          <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden />
-          <span>{alert.timestamp}</span>
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <p className="text-xs font-mono text-on-surface-variant flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden />
+            <span>{alert.timestamp}</span>
+          </p>
+          {persisted && !isResolved && (
+            <Button
+              variant="outline"
+              size="compact"
+              disabled={busyId === alert.id}
+              onClick={() => onResolve(alert.id)}
+              leadingIcon={<CheckCircle className="w-3.5 h-3.5" />}
+            >
+              {busyId === alert.id ? 'Resolving...' : 'Mark Resolved'}
+            </Button>
+          )}
+        </div>
       </CardContent>
     </Card>
   );
@@ -85,37 +132,78 @@ function OrgAlertCard({ alert }: { alert: OrgAlertItem }) {
 export function OrgAlertsView() {
   const state = useOrgWorkspace();
   const { alerts: handoverAlerts } = useHandoverStore();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const handoverAlertItems: OrgAlertItem[] = handoverAlerts.map((a) => ({
+  if (state.loading) {
+    return <LoadingState label="Loading operational alerts..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load operational alerts"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+
+  const handleResolve = async (alertId: string) => {
+    setBusyId(alertId);
+    setActionError(null);
+    try {
+      await state.resolveAlert(alertId);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to resolve alert');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handoverAlertItems: Array<OrgAlertItem & { persisted: boolean }> = handoverAlerts.map((a) => ({
     id: a.id,
-    title: a.type === 'generation_failed' ? 'SLM Handover Generation Fallback' : 'Unacknowledged Handover (>30m)',
+    title:
+      a.type === 'generation_failed'
+        ? 'SLM Handover Generation Fallback'
+        : 'Unacknowledged Handover (>30m)',
     category: a.type === 'generation_failed' ? 'Overdue Round' : 'Unassigned Shift',
     targetReference: 'Shift Handover',
     detail: a.message,
     severity: 'warning',
     status: 'Follow-up Required',
     timestamp: a.createdAt,
+    persisted: false,
   }));
 
-  const combinedAlerts = [...handoverAlertItems, ...state.filteredAlerts];
+  const dbAlertItems: Array<OrgAlertItem & { persisted: boolean }> = state.filteredAlerts.map(
+    (a) => ({
+      ...a,
+      persisted: true,
+    }),
+  );
+
+  const combinedAlerts = [...handoverAlertItems, ...dbAlertItems];
 
   const summaryCards = [
-    { label: 'Total Open Alerts', value: state.orgAlerts.length, color: 'text-primary' },
+    { label: 'Total Open Alerts', value: state.alertSummary.totalOpen, color: 'text-primary' },
     {
       label: 'Inventory Alerts',
-      value: state.orgAlerts.filter(
-        (a) => a.category === 'Low Stock' || a.category === 'Reorder Needed',
-      ).length,
+      value: state.alertSummary.inventoryAlerts,
       color: 'text-warning',
     },
     {
       label: 'Shift Coverage Alerts',
-      value: state.orgAlerts.filter((a) => a.category === 'Unassigned Shift').length,
+      value: state.alertSummary.shiftCoverageAlerts,
       color: 'text-error',
     },
     {
       label: 'Round Follow-up Alerts',
-      value: state.orgAlerts.filter((a) => a.category === 'Overdue Round').length,
+      value: state.alertSummary.roundFollowUpAlerts,
       color: 'text-error',
     },
   ];
@@ -128,18 +216,17 @@ export function OrgAlertsView() {
           Facility operational alerts for staffing, inventory, and administration rounds.
         </p>
       </div>
-      <Badge variant="neutral">Sample Preview Data</Badge>
+      <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+        Refresh
+      </Button>
     </div>
   );
 
-  const previewBanner = (
-    <div className="flex items-start gap-2.5 p-3 rounded-md bg-surface-container border border-outline-variant text-xs text-on-surface-variant">
-      <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden />
-      <p>
-        Alert resolution and escalation actions are displayed in preview mode only and do not
-        persist to a backend service in this phase.
-      </p>
-    </div>
+  const emptyBlock = (
+    <EmptyState
+      title="No operational alerts"
+      description="No open or historical operational alerts match the selected category."
+    />
   );
 
   return (
@@ -147,7 +234,7 @@ export function OrgAlertsView() {
       mobile={() => (
         <div className="space-y-4">
           {pageHeader}
-          {previewBanner}
+          {actionError && <p className="text-xs text-error">{actionError}</p>}
           <div className="grid grid-cols-2 gap-2.5">
             {summaryCards.map((c) => (
               <Card key={c.label} variant="elevated">
@@ -159,17 +246,27 @@ export function OrgAlertsView() {
             ))}
           </div>
           <AlertFilterBar mobile />
-          <div className="space-y-3">
-            {combinedAlerts.map((alert) => (
-              <OrgAlertCard key={alert.id} alert={alert} />
-            ))}
-          </div>
+          {combinedAlerts.length === 0 ? (
+            emptyBlock
+          ) : (
+            <div className="space-y-3">
+              {combinedAlerts.map((alert) => (
+                <OrgAlertCard
+                  key={alert.id}
+                  alert={alert}
+                  persisted={alert.persisted}
+                  busyId={busyId}
+                  onResolve={(id) => void handleResolve(id)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
       tablet={() => (
         <div className="space-y-5">
           {pageHeader}
-          {previewBanner}
+          {actionError && <p className="text-xs text-error">{actionError}</p>}
           <div className="grid grid-cols-4 gap-3">
             {summaryCards.map((c) => (
               <Card key={c.label} variant="elevated">
@@ -181,17 +278,27 @@ export function OrgAlertsView() {
             ))}
           </div>
           <AlertFilterBar />
-          <div className="grid grid-cols-2 gap-4">
-            {combinedAlerts.map((alert) => (
-              <OrgAlertCard key={alert.id} alert={alert} />
-            ))}
-          </div>
+          {combinedAlerts.length === 0 ? (
+            emptyBlock
+          ) : (
+            <div className="grid grid-cols-2 gap-4">
+              {combinedAlerts.map((alert) => (
+                <OrgAlertCard
+                  key={alert.id}
+                  alert={alert}
+                  persisted={alert.persisted}
+                  busyId={busyId}
+                  onResolve={(id) => void handleResolve(id)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
       desktop={() => (
         <div className="space-y-6">
           {pageHeader}
-          {previewBanner}
+          {actionError && <p className="text-xs text-error">{actionError}</p>}
           <div className="grid grid-cols-4 gap-4">
             {summaryCards.map((c) => (
               <Card key={c.label} variant="elevated">
@@ -209,14 +316,22 @@ export function OrgAlertsView() {
           <Card variant="elevated">
             <CardHeader className="flex flex-col gap-3 pb-3">
               <CardTitle className="text-base">
-                Operational Alert Queue ({state.filteredAlerts.length})
+                Operational Alert Queue ({combinedAlerts.length})
               </CardTitle>
               <AlertFilterBar />
             </CardHeader>
             <CardContent className="space-y-3">
-              {combinedAlerts.map((alert) => (
-                <OrgAlertCard key={alert.id} alert={alert} />
-              ))}
+              {combinedAlerts.length === 0
+                ? emptyBlock
+                : combinedAlerts.map((alert) => (
+                    <OrgAlertCard
+                      key={alert.id}
+                      alert={alert}
+                      persisted={alert.persisted}
+                      busyId={busyId}
+                      onResolve={(id) => void handleResolve(id)}
+                    />
+                  ))}
             </CardContent>
           </Card>
         </div>

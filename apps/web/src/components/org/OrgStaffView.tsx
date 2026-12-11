@@ -13,8 +13,11 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  EmptyState,
+  ErrorState,
   FormField,
   Input,
+  LoadingState,
 } from '@caredose/ui';
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
@@ -23,9 +26,10 @@ import { CalendarClock, Plus, Search, Users } from 'lucide-react';
 
 function getDutyVariant(
   status: OrgStaffMemberItem['dutyStatus'],
-): 'success' | 'primary' | 'neutral' {
+): 'success' | 'primary' | 'warning' | 'neutral' {
   if (status === 'On Shift') return 'success';
   if (status === 'Upcoming') return 'primary';
+  if (status === 'Unassigned') return 'warning';
   return 'neutral';
 }
 
@@ -97,15 +101,39 @@ function StaffMemberCard({ member }: { member: OrgStaffMemberItem }) {
 export function OrgStaffView() {
   const state = useOrgWorkspace();
   const [addOpen, setAddOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [role, setRole] = useState<OrgStaffMemberItem['role']>('Nurse / Caregiver');
+  const [shiftName, setShiftName] = useState('Morning Shift');
+  const [shiftWindow, setShiftWindow] = useState<
+    'morning_afternoon' | 'afternoon_night' | 'night_morning'
+  >('morning_afternoon');
+  const [shiftDate, setShiftDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [timeRange, setTimeRange] = useState('06:00 – 14:00');
   const [assignedUnit, setAssignedUnit] = useState('Care Unit A');
-  const [shiftWindow, setShiftWindow] = useState('Morning (06:00 – 14:00 IST)');
+  const [staffUserId, setStaffUserId] = useState('');
+  const [shiftError, setShiftError] = useState<string | null>(null);
+  const [savingShift, setSavingShift] = useState(false);
+
+  if (state.loading) {
+    return <LoadingState label="Loading staff and shift assignments..." />;
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="Unable to load staff and shifts"
+        description={state.error}
+        action={
+          <Button variant="outline" size="compact" onClick={() => void state.refresh()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
 
   const summaryCards = [
-    { label: 'Total Staff (Sample)', value: state.staffSummary.totalStaff, color: 'text-primary' },
+    { label: 'Total Staff', value: state.staffSummary.totalStaff, color: 'text-primary' },
     {
-      label: 'Active Staff (Sample)',
+      label: 'Active Staff',
       value: state.staffSummary.activeStaff,
       color: 'text-success',
     },
@@ -131,15 +159,18 @@ export function OrgStaffView() {
       <div>
         <h2 className="text-xl font-bold font-heading text-on-surface">Staff &amp; Shifts</h2>
         <p className="text-sm text-on-surface-variant mt-0.5">
-          Manage facility staff and shift assignments.
+          Manage facility staff and shift assignments ({state.timezone}).
         </p>
       </div>
       <Button
         variant="primary"
-        onClick={() => setAddOpen(true)}
+        onClick={() => {
+          setShiftError(null);
+          setAddOpen(true);
+        }}
         leadingIcon={<Plus className="w-4 h-4" />}
       >
-        Add Staff Member
+        Assign Shift
       </Button>
     </div>
   );
@@ -149,116 +180,172 @@ export function OrgStaffView() {
       <CardHeader className="pb-2">
         <CardTitle className="text-base flex items-center gap-2">
           <CalendarClock className="w-4 h-4 text-primary" aria-hidden />
-          Shift Schedule Assignments (Sample Data)
+          Shift Schedule Assignments ({state.shiftSlots.length})
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2.5">
-        {state.shiftSlots.map((slot) => (
-          <div
-            key={slot.id}
-            className="p-3 rounded-md bg-surface border border-outline-variant/70 flex flex-wrap items-center justify-between gap-2"
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-on-surface">
-                {slot.shiftName} · {slot.assignedUnit}
-              </p>
-              <p className="text-xs text-on-surface-variant font-mono">{slot.timeRange}</p>
-              <p className="text-xs text-on-surface-variant mt-0.5">
-                {slot.assignedStaff ?? 'No staff assigned'}
-              </p>
-            </div>
-            <Badge
-              variant={
-                slot.status === 'On Shift'
-                  ? 'success'
-                  : slot.status === 'Unassigned'
-                    ? 'warning'
-                    : 'neutral'
-              }
+        {state.shiftSlots.length === 0 ? (
+          <EmptyState
+            title="No shift assignments"
+            description="No shift assignments have been scheduled for today or upcoming dates."
+          />
+        ) : (
+          state.shiftSlots.map((slot) => (
+            <div
+              key={slot.id}
+              className="p-3 rounded-md bg-surface border border-outline-variant/70 flex flex-wrap items-center justify-between gap-2"
             >
-              {slot.status}
-            </Badge>
-          </div>
-        ))}
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-on-surface">
+                  {slot.shiftName} · {slot.assignedUnit}
+                </p>
+                <p className="text-xs text-on-surface-variant font-mono">{slot.timeRange}</p>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  {slot.assignedStaff ?? 'No staff assigned'}
+                </p>
+              </div>
+              <Badge
+                variant={
+                  slot.status === 'On Shift'
+                    ? 'success'
+                    : slot.status === 'Unassigned'
+                      ? 'warning'
+                      : 'neutral'
+                }
+              >
+                {slot.status}
+              </Badge>
+            </div>
+          ))
+        )}
       </CardContent>
     </Card>
   );
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAssignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    state.addPreviewStaffMember({
-      name: name.trim(),
-      role,
-      assignedUnit: assignedUnit.trim() || 'Care Unit A',
-      shiftWindow: shiftWindow.trim() || 'Morning (06:00 – 14:00 IST)',
-      dutyStatus: 'Upcoming',
-      staffStatus: 'Active',
-    });
-    setName('');
-    setAddOpen(false);
+    setSavingShift(true);
+    setShiftError(null);
+    try {
+      await state.createShiftAssignment({
+        shiftName: shiftName.trim(),
+        shiftWindow,
+        shiftDate,
+        timeRange: timeRange.trim(),
+        assignedUnit: assignedUnit.trim(),
+        staffUserId: staffUserId || null,
+      });
+      setAddOpen(false);
+    } catch (err) {
+      setShiftError(err instanceof Error ? err.message : 'Failed to create shift assignment');
+    } finally {
+      setSavingShift(false);
+    }
   };
 
   const addDialog = (
     <Dialog open={addOpen} onOpenChange={setAddOpen}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add Staff Member (Development Preview)</DialogTitle>
+          <DialogTitle>Create Shift Assignment</DialogTitle>
           <DialogDescription>
-            Development preview form — entries are added to the current browser session only and
-            are not saved to a backend database.
+            Schedule a facility shift slot and optionally assign an active staff member.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleAddSubmit} className="space-y-4 mt-2">
-          <FormField id="staff-name" label="Staff Name">
-            <Input
-              id="staff-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Staff Member 6"
-              required
-            />
-          </FormField>
-          <FormField id="staff-role" label="Role">
+        <form onSubmit={(e) => void handleAssignSubmit(e)} className="space-y-4 mt-2">
+          <FormField id="shift-window" label="Shift Window">
             <select
-              id="staff-role"
-              value={role}
-              onChange={(e) => setRole(e.target.value as OrgStaffMemberItem['role'])}
+              id="shift-window"
+              value={shiftWindow}
+              onChange={(e) => {
+                const v = e.target.value as
+                  | 'morning_afternoon'
+                  | 'afternoon_night'
+                  | 'night_morning';
+                setShiftWindow(v);
+                if (v === 'morning_afternoon') {
+                  setShiftName('Morning Shift');
+                  setTimeRange('06:00 – 14:00');
+                } else if (v === 'afternoon_night') {
+                  setShiftName('Afternoon Shift');
+                  setTimeRange('14:00 – 22:00');
+                } else {
+                  setShiftName('Night Shift');
+                  setTimeRange('22:00 – 06:00');
+                }
+              }}
               className="w-full min-h-[44px] px-3 rounded-md border border-outline bg-surface text-sm text-on-surface"
             >
-              <option value="Nurse / Caregiver">Nurse / Caregiver</option>
-              <option value="Senior Caregiver">Senior Caregiver</option>
-              <option value="Shift Coordinator">Shift Coordinator</option>
-              <option value="Care Aide">Care Aide</option>
+              <option value="morning_afternoon">Morning Shift (06:00 – 14:00)</option>
+              <option value="afternoon_night">Afternoon Shift (14:00 – 22:00)</option>
+              <option value="night_morning">Night Shift (22:00 – 06:00)</option>
             </select>
           </FormField>
-          <FormField id="staff-unit" label="Assigned Unit">
+          <div className="grid grid-cols-2 gap-3">
+            <FormField id="shift-date" label="Shift Date">
+              <Input
+                id="shift-date"
+                type="date"
+                value={shiftDate}
+                onChange={(e) => setShiftDate(e.target.value)}
+                required
+              />
+            </FormField>
+            <FormField id="shift-time-range" label="Time Range">
+              <Input
+                id="shift-time-range"
+                value={timeRange}
+                onChange={(e) => setTimeRange(e.target.value)}
+                placeholder="06:00 – 14:00"
+                required
+              />
+            </FormField>
+          </div>
+          <FormField id="shift-unit" label="Care Unit">
             <Input
-              id="staff-unit"
+              id="shift-unit"
               value={assignedUnit}
               onChange={(e) => setAssignedUnit(e.target.value)}
               placeholder="Care Unit A"
+              required
             />
           </FormField>
-          <FormField id="staff-shift" label="Shift Window">
-            <Input
-              id="staff-shift"
-              value={shiftWindow}
-              onChange={(e) => setShiftWindow(e.target.value)}
-              placeholder="Morning (06:00 – 14:00 IST)"
-            />
+          <FormField id="shift-staff" label="Assigned Staff Member">
+            <select
+              id="shift-staff"
+              value={staffUserId}
+              onChange={(e) => setStaffUserId(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-md border border-outline bg-surface text-sm text-on-surface"
+            >
+              <option value="">Unassigned</option>
+              {state.staffMembers
+                .filter((m) => m.staffStatus === 'Active')
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.role})
+                  </option>
+                ))}
+            </select>
           </FormField>
+          {shiftError && <p className="text-xs text-error">{shiftError}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Add to Session Preview
+            <Button type="submit" variant="primary" disabled={savingShift}>
+              {savingShift ? 'Saving...' : 'Save Shift'}
             </Button>
           </div>
         </form>
       </DialogContent>
     </Dialog>
+  );
+
+  const emptyStaffBlock = (
+    <EmptyState
+      title="No staff members found"
+      description="No registered nurses or caregivers match the current search or filter."
+    />
   );
 
   return (
@@ -278,11 +365,15 @@ export function OrgStaffView() {
               ))}
             </div>
             <StaffFilterControls mobile />
-            <div className="space-y-3">
-              {state.filteredStaff.map((member) => (
-                <StaffMemberCard key={member.id} member={member} />
-              ))}
-            </div>
+            {state.filteredStaff.length === 0 ? (
+              emptyStaffBlock
+            ) : (
+              <div className="space-y-3">
+                {state.filteredStaff.map((member) => (
+                  <StaffMemberCard key={member.id} member={member} />
+                ))}
+              </div>
+            )}
             {shiftAssignmentsCard}
           </div>
         )}
@@ -300,11 +391,15 @@ export function OrgStaffView() {
               ))}
             </div>
             <StaffFilterControls />
-            <div className="grid grid-cols-2 gap-4">
-              {state.filteredStaff.map((member) => (
-                <StaffMemberCard key={member.id} member={member} />
-              ))}
-            </div>
+            {state.filteredStaff.length === 0 ? (
+              emptyStaffBlock
+            ) : (
+              <div className="grid grid-cols-2 gap-4">
+                {state.filteredStaff.map((member) => (
+                  <StaffMemberCard key={member.id} member={member} />
+                ))}
+              </div>
+            )}
             {shiftAssignmentsCard}
           </div>
         )}
@@ -314,86 +409,89 @@ export function OrgStaffView() {
             <div className="grid grid-cols-5 gap-4">
               {summaryCards.map((c) => (
                 <Card key={c.label} variant="elevated">
-                  <CardContent className="pt-4 pb-3">
-                    <p className={`text-2xl font-bold font-heading ${c.color}`}>{c.value}</p>
-                    <p className="text-xs font-medium text-on-surface mt-0.5">{c.label}</p>
+                  <CardContent className="pt-4 pb-3 flex items-center justify-between">
+                    <div>
+                      <p className={`text-2xl font-bold font-heading ${c.color}`}>{c.value}</p>
+                      <p className="text-xs font-medium text-on-surface mt-0.5">{c.label}</p>
+                    </div>
+                    <Users className="w-5 h-5 text-on-surface-variant" aria-hidden />
                   </CardContent>
                 </Card>
               ))}
             </div>
 
             <div className="grid grid-cols-12 gap-6 items-start">
-              <div className="col-span-12 xl:col-span-8 min-w-0">
+              <div className="col-span-8">
                 <Card variant="elevated">
                   <CardHeader className="flex flex-col gap-3 pb-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <CardTitle className="text-base flex items-center gap-2">
-                        <Users className="w-4 h-4 text-primary" aria-hidden />
-                        Staff Directory (Sample Data)
-                      </CardTitle>
-                      <Badge variant="neutral">{state.filteredStaff.length} Listed</Badge>
-                    </div>
+                    <CardTitle className="text-base">
+                      Facility Staff Directory ({state.filteredStaff.length})
+                    </CardTitle>
                     <StaffFilterControls />
                   </CardHeader>
                   <CardContent>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="border-b border-outline-variant">
-                            {[
-                              'Staff Member',
-                              'Role',
-                              'Assigned Unit',
-                              'Shift Window',
-                              'Duty Status',
-                              'Status',
-                            ].map((h) => (
-                              <th
-                                key={h}
-                                className="text-left text-xs font-medium text-on-surface-variant pb-2 pr-4"
-                              >
-                                {h}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-outline-variant/50">
-                          {state.filteredStaff.map((member) => (
-                            <tr key={member.id}>
-                              <td className="py-3 pr-4 font-medium text-on-surface">
-                                {member.name}
-                              </td>
-                              <td className="py-3 pr-4 text-on-surface-variant">{member.role}</td>
-                              <td className="py-3 pr-4 text-on-surface-variant">
-                                {member.assignedUnit}
-                              </td>
-                              <td className="py-3 pr-4 font-mono text-xs text-on-surface-variant">
-                                {member.shiftWindow}
-                              </td>
-                              <td className="py-3 pr-4">
-                                <Badge variant={getDutyVariant(member.dutyStatus)}>
-                                  {member.dutyStatus}
-                                </Badge>
-                              </td>
-                              <td className="py-3">
-                                <Badge
-                                  variant={
-                                    member.staffStatus === 'Active' ? 'success' : 'neutral'
-                                  }
+                    {state.filteredStaff.length === 0 ? (
+                      emptyStaffBlock
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b border-outline-variant">
+                              {[
+                                'Staff Name',
+                                'Role',
+                                'Assigned Unit',
+                                'Shift Window',
+                                'Duty Status',
+                                'Staff Status',
+                              ].map((h) => (
+                                <th
+                                  key={h}
+                                  className="text-left text-xs font-medium text-on-surface-variant pb-2 pr-4"
                                 >
-                                  {member.staffStatus}
-                                </Badge>
-                              </td>
+                                  {h}
+                                </th>
+                              ))}
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody className="divide-y divide-outline-variant/50">
+                            {state.filteredStaff.map((member) => (
+                              <tr key={member.id}>
+                                <td className="py-3 pr-4 font-medium text-on-surface">
+                                  {member.name}
+                                </td>
+                                <td className="py-3 pr-4 text-on-surface-variant">{member.role}</td>
+                                <td className="py-3 pr-4 text-on-surface-variant">
+                                  {member.assignedUnit}
+                                </td>
+                                <td className="py-3 pr-4 font-mono text-xs text-on-surface-variant">
+                                  {member.shiftWindow}
+                                </td>
+                                <td className="py-3 pr-4">
+                                  <Badge variant={getDutyVariant(member.dutyStatus)}>
+                                    {member.dutyStatus}
+                                  </Badge>
+                                </td>
+                                <td className="py-3">
+                                  <Badge
+                                    variant={
+                                      member.staffStatus === 'Active' ? 'success' : 'neutral'
+                                    }
+                                  >
+                                    {member.staffStatus}
+                                  </Badge>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </div>
 
-              <div className="col-span-12 xl:col-span-4 min-w-0">{shiftAssignmentsCard}</div>
+              <div className="col-span-4">{shiftAssignmentsCard}</div>
             </div>
           </div>
         )}

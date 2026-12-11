@@ -741,7 +741,7 @@ export interface OrgStaffMemberItem {
   role: 'Nurse / Caregiver' | 'Senior Caregiver' | 'Shift Coordinator' | 'Care Aide';
   assignedUnit: string;
   shiftWindow: string;
-  dutyStatus: 'On Shift' | 'Upcoming' | 'Off Duty';
+  dutyStatus: 'On Shift' | 'Upcoming' | 'Completed' | 'Unassigned' | 'Off Duty';
   staffStatus: 'Active' | 'Inactive';
 }
 

@@ -5,6 +5,7 @@ import { HandoverModule } from './handover/handover.module';
 import { HealthModule } from './health/health.module';
 import { MedicationSchedulesModule } from './medication-schedules/medication-schedules.module';
 import { NurseModule } from './nurse/nurse.module';
+import { OrgModule } from './org/org.module';
 import { PatientPortalModule } from './patient-portal/patient-portal.module';
 import { PeopleModule } from './people/people.module';
 import { RemindersModule } from './reminders/reminders.module';
@@ -31,6 +32,7 @@ class AppController {
     HandoverModule,
     MedicationSchedulesModule,
     NurseModule,
+    OrgModule,
     PatientPortalModule,
     PeopleModule,
     RemindersModule,
