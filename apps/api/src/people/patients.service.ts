@@ -131,6 +131,10 @@ export interface PatientDetail extends PatientSummary {
   emergencyContactMobile: string | null;
   emergencyContactRelationship: string | null;
   accessibilityRequirements: string;
+  hasLoginAccount: boolean;
+  loginId: string | null;
+  accountStatus: 'active' | 'inactive' | null;
+  mustChangePassword: boolean | null;
   authorizations: PatientAuthorizationEntry[];
 }
 
@@ -792,6 +796,52 @@ export class PatientsService {
       };
     });
 
+    let hasLoginAccount = false;
+    let loginId: string | null = null;
+    let accountStatus: 'active' | 'inactive' | null = null;
+    let mustChangePassword: boolean | null = null;
+
+    if (actor.role === 'org_admin') {
+      let linkedUserId = (rec.patient_user_id as string | null) ?? null;
+      if (!linkedUserId) {
+        const { data: selfConsent } = await admin
+          .schema('identity_vault')
+          .from('family_consents')
+          .select('family_user_id')
+          .eq('organization_id', orgId)
+          .eq('health_id', healthId)
+          .eq('relationship', 'self')
+          .maybeSingle();
+        linkedUserId = (selfConsent?.family_user_id as string | null) ?? null;
+      }
+
+      if (linkedUserId) {
+        const [{ data: profileRow }, { data: memberRow }] = await Promise.all([
+          admin
+            .from('user_profiles')
+            .select('login_id, is_active, must_change_password')
+            .eq('id', linkedUserId)
+            .maybeSingle(),
+          admin
+            .from('organization_members')
+            .select('status')
+            .eq('user_id', linkedUserId)
+            .eq('organization_id', orgId)
+            .maybeSingle(),
+        ]);
+
+        if (profileRow) {
+          hasLoginAccount = Boolean(profileRow.login_id);
+          loginId = (profileRow.login_id as string | null) ?? null;
+          accountStatus =
+            Boolean(profileRow.is_active) && memberRow?.status === 'active'
+              ? 'active'
+              : 'inactive';
+          mustChangePassword = Boolean(profileRow.must_change_password);
+        }
+      }
+    }
+
     return {
       healthId,
       maskedHealthId: maskHealthId(healthId),
@@ -819,6 +869,10 @@ export class PatientsService {
       emergencyContactMobile: dec.emergencyContactMobile ?? null,
       emergencyContactRelationship: dec.emergencyContactRelationship ?? null,
       accessibilityRequirements: rec.accessibility_requirements as string,
+      hasLoginAccount,
+      loginId,
+      accountStatus,
+      mustChangePassword,
       authorizations,
     };
   }
@@ -1106,19 +1160,32 @@ export class PatientsService {
     }
 
     const patient = await this.getPatientDetail(actor, rawHealthId);
+    if (patient.patientStatus === 'discharged') {
+      throw new BadRequestException('Cannot provision a login account for a discharged resident.');
+    }
+
     const admin = getSupabaseAdminClient();
 
-    // Prevent duplicate self-linked patient login accounts
-    const { data: existingSelfConsent } = await admin
-      .schema('identity_vault')
-      .from('family_consents')
-      .select('family_user_id')
-      .eq('organization_id', orgId)
-      .eq('health_id', patient.healthId)
-      .eq('relationship', 'self')
-      .maybeSingle();
+    // Prevent duplicate self-linked patient login accounts across both Clinical Zone and Identity Vault
+    const [{ data: existingClinicalLink }, { data: existingSelfConsent }] = await Promise.all([
+      admin
+        .schema('clinical')
+        .from('patient_records')
+        .select('patient_user_id')
+        .eq('org_id', orgId)
+        .eq('health_id', patient.healthId)
+        .maybeSingle(),
+      admin
+        .schema('identity_vault')
+        .from('family_consents')
+        .select('family_user_id')
+        .eq('organization_id', orgId)
+        .eq('health_id', patient.healthId)
+        .eq('relationship', 'self')
+        .maybeSingle(),
+    ]);
 
-    if (existingSelfConsent) {
+    if (existingClinicalLink?.patient_user_id || existingSelfConsent) {
       throw new ConflictException(
         `A patient login account is already provisioned for ${patient.healthId}.`,
       );
@@ -1146,6 +1213,15 @@ export class PatientsService {
       isActive: patient.patientStatus === 'active',
     });
 
+    const cleanupProvisionedUser = async () => {
+      await admin.schema('identity_vault').from('family_consents').delete().eq('family_user_id', created.userId).then(() => undefined, () => undefined);
+      await admin.schema('identity_vault').from('staff_identities').delete().eq('user_id', created.userId).then(() => undefined, () => undefined);
+      await admin.from('login_id_directory').delete().eq('user_id', created.userId).then(() => undefined, () => undefined);
+      await admin.from('organization_members').delete().eq('user_id', created.userId).then(() => undefined, () => undefined);
+      await admin.from('user_profiles').delete().eq('id', created.userId).then(() => undefined, () => undefined);
+      await admin.auth.admin.deleteUser(created.userId).catch(() => undefined);
+    };
+
     const { error: consentErr } = await admin
       .schema('identity_vault')
       .from('family_consents')
@@ -1160,22 +1236,110 @@ export class PatientsService {
       });
 
     if (consentErr) {
-      // Compensating cleanup of newly created account
-      await admin.schema('identity_vault').from('staff_identities').delete().eq('user_id', created.userId).then(() => undefined, () => undefined);
-      await admin.from('login_id_directory').delete().eq('user_id', created.userId).then(() => undefined, () => undefined);
-      await admin.from('organization_members').delete().eq('user_id', created.userId).then(() => undefined, () => undefined);
-      await admin.from('user_profiles').delete().eq('id', created.userId).then(() => undefined, () => undefined);
-      await admin.auth.admin.deleteUser(created.userId).catch(() => undefined);
+      await cleanupProvisionedUser();
       throw new InternalServerErrorException(
         `Failed to link patient self-access consent: ${consentErr.message}`,
       );
     }
+
+    const { error: linkClinicalErr } = await admin
+      .schema('clinical')
+      .from('patient_records')
+      .update({ patient_user_id: created.userId })
+      .eq('org_id', orgId)
+      .eq('health_id', patient.healthId);
+
+    if (linkClinicalErr) {
+      await cleanupProvisionedUser();
+      throw new InternalServerErrorException(
+        `Failed to link patient user on clinical record: ${linkClinicalErr.message}`,
+      );
+    }
+
+    await this.writeAuditEvent(admin, {
+      eventType: 'patient.login_account_provisioned',
+      category: 'Administrative Events',
+      actor,
+      organizationId: orgId,
+      resourceType: 'PatientRecord',
+      resourceId: patient.healthId,
+      metadata: { loginId: created.loginId },
+    });
 
     return {
       healthId: patient.healthId,
       userId: created.userId,
       loginId: created.loginId,
       temporaryPassword: created.temporaryPassword ?? '',
+      mustChangePassword: true,
+    };
+  }
+
+  private async resolvePatientLinkedUserId(orgId: string, healthId: string): Promise<string> {
+    const admin = getSupabaseAdminClient();
+    const { data: rec } = await admin
+      .schema('clinical')
+      .from('patient_records')
+      .select('patient_user_id')
+      .eq('org_id', orgId)
+      .eq('health_id', healthId)
+      .maybeSingle();
+
+    if (rec?.patient_user_id) {
+      return rec.patient_user_id as string;
+    }
+
+    const { data: consent } = await admin
+      .schema('identity_vault')
+      .from('family_consents')
+      .select('family_user_id')
+      .eq('organization_id', orgId)
+      .eq('health_id', healthId)
+      .eq('relationship', 'self')
+      .maybeSingle();
+
+    if (consent?.family_user_id) {
+      return consent.family_user_id as string;
+    }
+
+    throw new NotFoundException(`No login account is provisioned for ${healthId}.`);
+  }
+
+  async setPatientAccountStatus(
+    actor: AuthContext,
+    rawHealthId: string,
+    isActive: boolean,
+  ): Promise<{ healthId: string; isActive: boolean }> {
+    const orgId = this.assertOrgActor(actor, true);
+    if (!this.accountsService) {
+      throw new InternalServerErrorException('AccountsService is not available.');
+    }
+    const patient = await this.getPatientDetail(actor, rawHealthId);
+    const linkedUserId = await this.resolvePatientLinkedUserId(orgId, patient.healthId);
+    await this.accountsService.setAccountStatus(actor, linkedUserId, Boolean(isActive));
+    return { healthId: patient.healthId, isActive: Boolean(isActive) };
+  }
+
+  async resetPatientAccountPassword(
+    actor: AuthContext,
+    rawHealthId: string,
+  ): Promise<{
+    healthId: string;
+    loginId: string | null;
+    temporaryPassword: string;
+    mustChangePassword: true;
+  }> {
+    const orgId = this.assertOrgActor(actor, true);
+    if (!this.accountsService) {
+      throw new InternalServerErrorException('AccountsService is not available.');
+    }
+    const patient = await this.getPatientDetail(actor, rawHealthId);
+    const linkedUserId = await this.resolvePatientLinkedUserId(orgId, patient.healthId);
+    const resetResult = await this.accountsService.resetAccountPassword(actor, linkedUserId);
+    return {
+      healthId: patient.healthId,
+      loginId: patient.loginId,
+      temporaryPassword: resetResult.temporaryPassword,
       mustChangePassword: true,
     };
   }

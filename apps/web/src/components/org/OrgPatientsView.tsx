@@ -78,6 +78,10 @@ interface PatientDetailItem extends PatientSummaryItem {
   emergencyContactMobile: string | null;
   emergencyContactRelationship: string | null;
   accessibilityRequirements: string;
+  hasLoginAccount: boolean;
+  loginId: string | null;
+  accountStatus: 'active' | 'inactive' | null;
+  mustChangePassword: boolean | null;
   authorizations: Array<{
     id: string;
     authorizationStatus: AuthorizationStatus;
@@ -188,6 +192,21 @@ export function OrgPatientsView() {
   const [authorizedRepresentativeName, setAuthorizedRepresentativeName] = useState('');
   const [representativeRelationship, setRepresentativeRelationship] = useState('');
   const [representativeContact, setRepresentativeContact] = useState('');
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [issuedCredentials, setIssuedCredentials] = useState<{
+    loginId: string;
+    temporaryPassword: string;
+    source: 'provision' | 'reset';
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<'loginId' | 'password' | null>(null);
+
+  useEffect(() => {
+    return () => {
+      setIssuedCredentials(null);
+      setCopiedField(null);
+    };
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -275,6 +294,7 @@ export function OrgPatientsView() {
 
   const openDetailOrEdit = async (healthId: string, mode: 'view' | 'edit') => {
     setFormError(null);
+    setAccountError(null);
     try {
       const token = await getAccessToken();
       const res = await fetch(`${getApiBaseUrl()}/api/patients/${encodeURIComponent(healthId)}`, {
@@ -1034,7 +1054,15 @@ export function OrgPatientsView() {
       </Dialog>
 
       {/* View Patient Detail Modal */}
-      <Dialog open={Boolean(viewTarget)} onOpenChange={(o) => !o && setViewTarget(null)}>
+      <Dialog
+        open={Boolean(viewTarget)}
+        onOpenChange={(o) => {
+          if (!o) {
+            setViewTarget(null);
+            setAccountError(null);
+          }
+        }}
+      >
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           {viewTarget && (
             <>
@@ -1091,6 +1119,184 @@ export function OrgPatientsView() {
                   </div>
                 </div>
 
+                <div className="space-y-2.5 border-t border-outline-variant pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-on-surface">
+                      Patient / Family Login Account
+                    </p>
+                    {viewTarget.hasLoginAccount ? (
+                      <Badge variant={viewTarget.accountStatus === 'active' ? 'success' : 'neutral'}>
+                        {viewTarget.accountStatus === 'active' ? 'Active' : 'Inactive'}
+                      </Badge>
+                    ) : (
+                      <Badge variant="neutral">Not Provisioned</Badge>
+                    )}
+                  </div>
+
+                  {viewTarget.hasLoginAccount ? (
+                    <div className="rounded-md border border-outline-variant p-3 space-y-2.5">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <p className="text-on-surface-variant">Patient Login ID</p>
+                          <p className="font-mono font-semibold text-on-surface">
+                            {viewTarget.loginId ?? '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-on-surface-variant">Password Setup</p>
+                          <p className="font-medium text-on-surface">
+                            {viewTarget.mustChangePassword
+                              ? 'Pending first-login change'
+                              : 'Configured'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="compact"
+                          disabled={accountBusy}
+                          onClick={async () => {
+                            setAccountBusy(true);
+                            setAccountError(null);
+                            try {
+                              const token = await getAccessToken();
+                              const nextActive = viewTarget.accountStatus !== 'active';
+                              const res = await fetch(
+                                `${getApiBaseUrl()}/api/patients/${encodeURIComponent(viewTarget.healthId)}/account-status`,
+                                {
+                                  method: 'PATCH',
+                                  headers: {
+                                    'content-type': 'application/json',
+                                    Authorization: `Bearer ${token}`,
+                                  },
+                                  body: JSON.stringify({ isActive: nextActive }),
+                                },
+                              );
+                              if (!res.ok) {
+                                const b = (await res.json().catch(() => ({}))) as { message?: string };
+                                throw new Error(b.message ?? `Failed (${res.status})`);
+                              }
+                              await openDetailOrEdit(viewTarget.healthId, 'view');
+                            } catch (err) {
+                              setAccountError(
+                                err instanceof Error ? err.message : 'Unable to update account status.',
+                              );
+                            } finally {
+                              setAccountBusy(false);
+                            }
+                          }}
+                        >
+                          {viewTarget.accountStatus === 'active'
+                            ? 'Deactivate Account'
+                            : 'Activate Account'}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="compact"
+                          disabled={accountBusy}
+                          onClick={async () => {
+                            setAccountBusy(true);
+                            setAccountError(null);
+                            try {
+                              const token = await getAccessToken();
+                              const res = await fetch(
+                                `${getApiBaseUrl()}/api/patients/${encodeURIComponent(viewTarget.healthId)}/reset-password`,
+                                {
+                                  method: 'POST',
+                                  cache: 'no-store',
+                                  headers: { Authorization: `Bearer ${token}` },
+                                },
+                              );
+                              const b = (await res.json().catch(() => ({}))) as {
+                                loginId?: string;
+                                temporaryPassword?: string;
+                                message?: string;
+                              };
+                              if (!res.ok) {
+                                throw new Error(b.message ?? `Failed (${res.status})`);
+                              }
+                              if (b.temporaryPassword) {
+                                setIssuedCredentials({
+                                  loginId: b.loginId ?? viewTarget.loginId ?? '',
+                                  temporaryPassword: b.temporaryPassword,
+                                  source: 'reset',
+                                });
+                                setCopiedField(null);
+                              }
+                              await openDetailOrEdit(viewTarget.healthId, 'view');
+                            } catch (err) {
+                              setAccountError(
+                                err instanceof Error ? err.message : 'Unable to reset password.',
+                              );
+                            } finally {
+                              setAccountBusy(false);
+                            }
+                          }}
+                        >
+                          Reset Temporary Password
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-md border border-outline-variant p-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-on-surface-variant">
+                        No Patient/Family login account exists for this resident yet.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="compact"
+                        disabled={accountBusy || viewTarget.patientStatus === 'discharged'}
+                        onClick={async () => {
+                          setAccountBusy(true);
+                          setAccountError(null);
+                          try {
+                            const token = await getAccessToken();
+                            const res = await fetch(
+                              `${getApiBaseUrl()}/api/patients/${encodeURIComponent(viewTarget.healthId)}/provision-account`,
+                              {
+                                method: 'POST',
+                                cache: 'no-store',
+                                headers: { Authorization: `Bearer ${token}` },
+                              },
+                            );
+                            const b = (await res.json().catch(() => ({}))) as {
+                              loginId?: string;
+                              temporaryPassword?: string;
+                              message?: string;
+                            };
+                            if (!res.ok) {
+                              throw new Error(b.message ?? `Failed (${res.status})`);
+                            }
+                            if (b.loginId && b.temporaryPassword) {
+                              setIssuedCredentials({
+                                loginId: b.loginId,
+                                temporaryPassword: b.temporaryPassword,
+                                source: 'provision',
+                              });
+                              setCopiedField(null);
+                            }
+                            await openDetailOrEdit(viewTarget.healthId, 'view');
+                          } catch (err) {
+                            setAccountError(
+                              err instanceof Error ? err.message : 'Unable to create login account.',
+                            );
+                          } finally {
+                            setAccountBusy(false);
+                          }
+                        }}
+                      >
+                        {accountBusy ? 'Creating...' : 'Create Login Account'}
+                      </Button>
+                    </div>
+                  )}
+
+                  {accountError && <p className="text-xs text-error">{accountError}</p>}
+                </div>
+
                 <div className="space-y-2 border-t border-outline-variant pt-3">
                   <p className="font-semibold text-on-surface">
                     Authorization &amp; Consent History (Append-Only)
@@ -1116,6 +1322,93 @@ export function OrgPatientsView() {
                   ))}
                 </div>
               </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* One-Time Temporary Credentials Confirmation Dialog */}
+      <Dialog
+        open={Boolean(issuedCredentials)}
+        onOpenChange={(o) => {
+          if (!o) {
+            setIssuedCredentials(null);
+            setCopiedField(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          {issuedCredentials && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {issuedCredentials.source === 'provision'
+                    ? 'Patient Login Account Created'
+                    : 'Temporary Password Reset'}
+                </DialogTitle>
+                <DialogDescription>
+                  Temporary Password — shown once. Share these credentials securely with the
+                  patient or authorized family member.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 text-xs">
+                <div className="rounded-md border border-outline-variant p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-on-surface-variant">Patient Login ID</p>
+                      <p className="font-mono font-semibold text-sm text-on-surface">
+                        {issuedCredentials.loginId}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="compact"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(issuedCredentials.loginId);
+                        setCopiedField('loginId');
+                      }}
+                    >
+                      {copiedField === 'loginId' ? 'Copied' : 'Copy'}
+                    </Button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-outline-variant/60 pt-2">
+                    <div>
+                      <p className="text-on-surface-variant">Temporary Password — shown once</p>
+                      <p className="font-mono font-semibold text-sm text-on-surface">
+                        {issuedCredentials.temporaryPassword}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="compact"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(issuedCredentials.temporaryPassword);
+                        setCopiedField('password');
+                      }}
+                    >
+                      {copiedField === 'password' ? 'Copied' : 'Copy'}
+                    </Button>
+                  </div>
+                </div>
+                <p className="text-on-surface-variant leading-relaxed">
+                  The patient must change this temporary password after first login. Once you close
+                  this dialog, the temporary password is cleared and cannot be retrieved again.
+                </p>
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => {
+                    setIssuedCredentials(null);
+                    setCopiedField(null);
+                  }}
+                >
+                  Done
+                </Button>
+              </DialogFooter>
             </>
           )}
         </DialogContent>

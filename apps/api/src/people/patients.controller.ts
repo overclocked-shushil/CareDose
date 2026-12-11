@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import {
   CurrentAuth,
   Roles,
@@ -77,10 +77,33 @@ export class PatientsController {
 
   @Post(':healthId/provision-account')
   @Roles('org_admin')
+  @Header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+  @Header('Pragma', 'no-cache')
   provisionAccount(
     @CurrentAuth() actor: AuthContext,
     @Param('healthId') healthId: string,
   ) {
     return this.patientsService.provisionPatientAccount(actor, healthId);
+  }
+
+  @Patch(':healthId/account-status')
+  @Roles('org_admin')
+  setAccountStatus(
+    @CurrentAuth() actor: AuthContext,
+    @Param('healthId') healthId: string,
+    @Body() body: { isActive: boolean },
+  ) {
+    return this.patientsService.setPatientAccountStatus(actor, healthId, Boolean(body?.isActive));
+  }
+
+  @Post(':healthId/reset-password')
+  @Roles('org_admin')
+  @Header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+  @Header('Pragma', 'no-cache')
+  resetPassword(
+    @CurrentAuth() actor: AuthContext,
+    @Param('healthId') healthId: string,
+  ) {
+    return this.patientsService.resetPatientAccountPassword(actor, healthId);
   }
 }
