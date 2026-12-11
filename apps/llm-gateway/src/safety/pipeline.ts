@@ -15,6 +15,36 @@ export interface SafeSummarizeResponse {
   latencyMs: number;
 }
 
+function splitIntoFactualSegments(text: string, maxWords = 60): string[] {
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (sentences.length <= 1) {
+    return [text];
+  }
+
+  const segments: string[] = [];
+  let current: string[] = [];
+  let currentWords = 0;
+
+  for (const sentence of sentences) {
+    const words = countWords(sentence);
+    if (current.length > 0 && currentWords + words > maxWords) {
+      segments.push(current.join(' '));
+      current = [sentence];
+      currentWords = words;
+    } else {
+      current.push(sentence);
+      currentWords += words;
+    }
+  }
+  if (current.length > 0) {
+    segments.push(current.join(' '));
+  }
+  return segments;
+}
+
 export async function runSafeSummarizePipeline(
   rawText: string,
   provider: SlmProvider,
@@ -59,18 +89,32 @@ export async function runSafeSummarizePipeline(
   }
 
   const { redacted, map } = redactIdentifiers(trimmed);
+  const segments =
+    countWords(redacted) > 65 ? splitIntoFactualSegments(redacted, 60) : [redacted];
 
   try {
-    const result = await provider.summarize(redacted, options);
-    breaker.recordSuccess();
+    const segmentSummaries: string[] = [];
+    let modelId: string = SLM_SAFETY_BOUNDARIES.modelId;
 
-    const restoredSummary = restoreIdentifiers(result.summary, map);
-    const validation = validateSummaryOutput(trimmed, restoredSummary);
-    if (!validation.valid) {
-      return finish(trimmed, false, validation.fallbackReason, result.model);
+    for (const seg of segments) {
+      if (countWords(seg) < SLM_SAFETY_BOUNDARIES.minWordsForSummarization) {
+        segmentSummaries.push(seg);
+        continue;
+      }
+      const result = await provider.summarize(seg, options);
+      modelId = result.model;
+      segmentSummaries.push(result.summary.trim());
     }
 
-    return finish(restoredSummary, true, undefined, result.model);
+    breaker.recordSuccess();
+
+    const restoredSummary = restoreIdentifiers(segmentSummaries.join(' '), map);
+    const validation = validateSummaryOutput(trimmed, restoredSummary);
+    if (!validation.valid) {
+      return finish(trimmed, false, validation.fallbackReason, modelId);
+    }
+
+    return finish(restoredSummary, true, undefined, modelId);
   } catch {
     breaker.recordFailure();
     return finish(trimmed, false, 'slm_unavailable');

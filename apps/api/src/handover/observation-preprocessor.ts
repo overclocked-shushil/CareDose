@@ -4,6 +4,9 @@ import type { ResidentShiftSource } from './handover.repository';
 const PASTED_TEMPLATE_LINE_PATTERN =
   /^(?:organization|shift|handover to|operational summary|total residents(?:\s+assigned[^:]*)?|medication schedules reviewed|administration records completed|delayed administrations|refused administrations|not given|pending tasks|inventory|alerts|handover notes)\s*:/i;
 
+const STANDALONE_HEADER_LINE_PATTERN =
+  /^(?:morning|afternoon|evening|night)\s+shift\s+handover(?:\s*[–-]\s*.*)?$/i;
+
 const BOILERPLATE_SENTENCE_PATTERN =
   /^(?:two delayed administrations have been documented|one resident's medication administration was refused|one scheduled administration was marked as not given|three inventory items are approaching|inventory team has been notified|two operational alerts remain unacknowledged|evening shift staff should review|all administration events have been recorded|no undocumented medication administration should be assumed|evening shift staff must review pending records)/i;
 
@@ -31,6 +34,7 @@ export function cleanObservationText(raw: string | undefined | null): string {
     .map((line) => line.replace(/^>+\s*/, '').replace(/^#+\s*/, '').replace(/^[-*•]\s*/, '').trim())
     .filter((line) => line.length > 0)
     .filter((line) => !PASTED_TEMPLATE_LINE_PATTERN.test(line))
+    .filter((line) => !STANDALONE_HEADER_LINE_PATTERN.test(line))
     .filter((line) => !BOILERPLATE_SENTENCE_PATTERN.test(line));
 
   const joined = stripPii(lines.join(' ').replace(/^["']+|["']+$/g, '').replace(/\s+/g, ' ').trim());
