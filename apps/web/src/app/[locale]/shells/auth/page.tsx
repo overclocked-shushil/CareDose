@@ -138,7 +138,12 @@ function AuthShellContent() {
       });
 
       if (!response.ok) {
-        setErrorMessage(response.status === 401 ? t('invalidCredentials') : t('signInFailed'));
+        if (response.status === 401) {
+          setErrorMessage(t('invalidCredentials'));
+        } else {
+          const errBody = (await response.json().catch(() => null)) as { message?: string } | null;
+          setErrorMessage(errBody?.message || t('signInFailed'));
+        }
         return;
       }
 
