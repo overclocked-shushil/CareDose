@@ -18,8 +18,11 @@ export function countWords(text: string): number {
  */
 export function isMostlyNonLatin(text: string): boolean {
   const latinMatches = text.match(/[A-Za-z]/g) ?? [];
-  // Match letters outside Basic Latin & Latin-1 Supplement
-  const nonLatinMatches = text.match(/[\u0900-\u097F\u0C80-\u0CFF\u0B80-\u0BFF\u0C00-\u0C7F\u0D00-\u0D7F]/g) ?? [];
+  // Match Devanagari, Kannada, Tamil, Telugu, and Malayalam script characters
+  const nonLatinMatches =
+    text.match(
+      /[\p{Script=Devanagari}\p{Script=Kannada}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Malayalam}]/gu,
+    ) ?? [];
   if (nonLatinMatches.length === 0) {
     return false;
   }

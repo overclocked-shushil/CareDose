@@ -451,7 +451,7 @@ export class PatientPortalService {
       throw new InternalServerErrorException(`Failed to fetch care updates: ${error.message}`);
     }
 
-    let handoverUpdates: Array<{
+    const handoverUpdates: Array<{
       draftId: string;
       shiftDate: string;
       shiftWindow: string;
