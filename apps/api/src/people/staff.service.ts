@@ -16,6 +16,12 @@ import {
   generateTemporaryPassword,
 } from '../auth/login-id.service';
 import { getSupabaseAdminClient } from '../auth/supabase-admin';
+import {
+  computeDutyStatusFromShift,
+  computeShiftStatus,
+  getZonedDateAndMinutes,
+  type DutyStatusLabel,
+} from '../org/shift-status';
 
 export type StaffRole = 'registered_nurse' | 'senior_nurse' | 'caregiver' | 'nursing_assistant';
 export type EmploymentStatus = 'active' | 'inactive' | 'on_leave';
@@ -89,6 +95,7 @@ export interface StaffSummary {
   joiningDate: string;
   preferredLocale: string;
   assignedShift: string;
+  dutyStatus: DutyStatusLabel;
   verificationStatus: VerificationStatus;
   createdAt: string;
 }
@@ -490,6 +497,10 @@ export class StaffService {
         joiningDate: input.joiningDate.trim(),
         preferredLocale: input.preferredLocale,
         assignedShift,
+        dutyStatus: computeDutyStatusFromShift(assignedShift, {
+          employmentStatus: input.employmentStatus,
+          timezone: 'Asia/Kolkata',
+        }),
         verificationStatus: input.verificationStatus,
         createdAt: staffRow.created_at as string,
         temporaryPassword,
@@ -551,16 +562,71 @@ export class StaffService {
     const orgId = this.assertOrgAdmin(actor);
     const admin = getSupabaseAdminClient();
 
-    const { data: staffRows, error } = await admin
-      .from('organization_staff')
-      .select(
-        'id, org_id, user_id, employee_id, staff_role, employment_status, joining_date, preferred_locale, assigned_shift, verification_status, created_at, user_profiles!inner(display_name, login_id)',
-      )
-      .eq('org_id', orgId)
-      .order('created_at', { ascending: false });
+    const { data: orgRow } = await admin
+      .schema('public')
+      .from('organizations')
+      .select('timezone')
+      .eq('id', orgId)
+      .maybeSingle();
+    const timezone =
+      ((orgRow as { timezone?: string } | null)?.timezone ?? 'Asia/Kolkata').trim() ||
+      'Asia/Kolkata';
+    const { dateStr: todayStr, yesterdayStr, minutes: nowMin } = getZonedDateAndMinutes(timezone);
+
+    const [{ data: staffRows, error }, { data: shiftRows }] = await Promise.all([
+      admin
+        .from('organization_staff')
+        .select(
+          'id, org_id, user_id, employee_id, staff_role, employment_status, joining_date, preferred_locale, assigned_shift, verification_status, created_at, user_profiles!inner(display_name, login_id)',
+        )
+        .eq('org_id', orgId)
+        .order('created_at', { ascending: false }),
+      admin
+        .schema('clinical')
+        .from('staff_shifts')
+        .select('user_id, shift_date, time_range, status')
+        .eq('organization_id', orgId)
+        .gte('shift_date', yesterdayStr)
+        .not('user_id', 'is', null),
+    ]);
 
     if (error) {
       throw new InternalServerErrorException(`Failed to list staff: ${error.message}`);
+    }
+
+    const activeShiftByUser = new Map<string, DutyStatusLabel>();
+    for (const s of (shiftRows ?? []) as Array<{
+      user_id: string | null;
+      shift_date: string;
+      time_range: string;
+      status: string;
+    }>) {
+      if (!s.user_id) continue;
+      const computed = computeShiftStatus(
+        s.shift_date,
+        s.time_range,
+        true,
+        s.status,
+        todayStr,
+        yesterdayStr,
+        nowMin,
+      );
+      const label: DutyStatusLabel =
+        computed === 'on_shift'
+          ? 'On Shift'
+          : computed === 'upcoming'
+            ? 'Upcoming'
+            : computed === 'completed'
+              ? 'Completed'
+              : 'Unassigned';
+      const prev = activeShiftByUser.get(s.user_id);
+      if (
+        !prev ||
+        label === 'On Shift' ||
+        (label === 'Upcoming' && prev === 'Completed')
+      ) {
+        activeShiftByUser.set(s.user_id, label);
+      }
     }
 
     type Row = {
@@ -582,6 +648,14 @@ export class StaffService {
 
     const allItems: StaffSummary[] = ((staffRows ?? []) as unknown as Row[]).map((r) => {
       const profile = Array.isArray(r.user_profiles) ? r.user_profiles[0] : r.user_profiles;
+      const dutyStatus: DutyStatusLabel =
+        r.employment_status !== 'active'
+          ? 'Unassigned'
+          : activeShiftByUser.get(r.user_id) ??
+            computeDutyStatusFromShift(r.assigned_shift, {
+              employmentStatus: r.employment_status,
+              timezone,
+            });
       return {
         id: r.id,
         orgId: r.org_id,
@@ -594,6 +668,7 @@ export class StaffService {
         joiningDate: r.joining_date,
         preferredLocale: r.preferred_locale,
         assignedShift: r.assigned_shift,
+        dutyStatus,
         verificationStatus: r.verification_status,
         createdAt: r.created_at,
       };
@@ -717,6 +792,10 @@ export class StaffService {
       joiningDate: row.joining_date as string,
       preferredLocale: row.preferred_locale as string,
       assignedShift: row.assigned_shift as string,
+      dutyStatus: computeDutyStatusFromShift(row.assigned_shift as string, {
+        employmentStatus: row.employment_status as string,
+        timezone: 'Asia/Kolkata',
+      }),
       verificationStatus: row.verification_status as VerificationStatus,
       createdAt: row.created_at as string,
       dateOfBirth: decrypted.dob ?? null,
