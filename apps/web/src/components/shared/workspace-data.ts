@@ -758,10 +758,13 @@ export interface OrgInventoryDetailItem {
   id: string;
   itemName: string;
   category: string;
+  strengthFormulation?: string | null;
   unit: string;
   currentStock: number;
   reorderThreshold: number;
   alertState: 'OK' | 'Low' | 'Reorder';
+  batchNumber?: string | null;
+  expiryDate?: string | null;
   lastUpdated: string;
   storageUnit: string;
 }

@@ -22,7 +22,42 @@ import {
 import { DeviceAdaptiveSwitch } from '@/components/shared/DeviceAdaptiveSwitch';
 import { useOrgWorkspace } from '@/components/shared/useOrgWorkspace';
 import type { OrgInventoryDetailItem } from '@/components/shared/workspace-data';
-import { Package, Plus, Search } from 'lucide-react';
+import { Layers, Package, Plus, Search, Trash2 } from 'lucide-react';
+
+interface BulkRowDraft {
+  key: string;
+  itemName: string;
+  category: string;
+  strengthFormulation: string;
+  storageUnit: string;
+  currentStock: string;
+  unit: string;
+  reorderThreshold: string;
+  batchNumber: string;
+  expiryDate: string;
+}
+
+function createEmptyBulkRow(index: number): BulkRowDraft {
+  return {
+    key: `bulk-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    itemName: '',
+    category: 'Medication',
+    strengthFormulation: '',
+    storageUnit: '',
+    currentStock: '',
+    unit: 'Tablets',
+    reorderThreshold: '10',
+    batchNumber: '',
+    expiryDate: '',
+  };
+}
+
+function isValidIsoDate(val: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
+  const [y, m, d] = val.split('-').map((n) => Number.parseInt(n, 10));
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
 
 function getAlertVariant(
   alertState: OrgInventoryDetailItem['alertState'],
@@ -138,6 +173,14 @@ export function OrgInventoryView() {
   const [addError, setAddError] = useState<string | null>(null);
   const [savingAdd, setSavingAdd] = useState(false);
 
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkRows, setBulkRows] = useState<BulkRowDraft[]>(() => [createEmptyBulkRow(0)]);
+  const [bulkRowErrors, setBulkRowErrors] = useState<Record<number, Record<string, string>>>({});
+  const [bulkBannerError, setBulkBannerError] = useState<string | null>(null);
+  const [bulkValidated, setBulkValidated] = useState(false);
+  const [savingBulk, setSavingBulk] = useState(false);
+  const [bulkSuccessMessage, setBulkSuccessMessage] = useState<string | null>(null);
+
   if (state.loading) {
     return <LoadingState label="Loading facility inventory..." />;
   }
@@ -234,24 +277,131 @@ export function OrgInventoryView() {
     { label: 'Reorder Needed', value: state.inventorySummary.reorder, color: 'text-error' },
   ];
 
+  const validateAllBulkRows = (rows: BulkRowDraft[]): boolean => {
+    const errorsByRow: Record<number, Record<string, string>> = {};
+    const seenKeys = new Map<string, number>();
+
+    rows.forEach((row, idx) => {
+      const errs: Record<string, string> = {};
+      const itemName = row.itemName.trim();
+      const category = row.category.trim();
+      const strength = row.strengthFormulation.trim();
+      const storage = row.storageUnit.trim();
+      const unit = row.unit.trim();
+      const batch = row.batchNumber.trim();
+      const expiry = row.expiryDate.trim();
+      const stockNum = Number(row.currentStock);
+      const threshNum = Number(row.reorderThreshold);
+
+      if (!itemName) errs.itemName = 'Required';
+      if (!category) errs.category = 'Required';
+      if (!storage) errs.storageUnit = 'Required';
+      if (!unit) errs.unit = 'Required';
+      if (row.currentStock.trim() === '' || !Number.isInteger(stockNum) || stockNum < 0) {
+        errs.currentStock = 'Must be >= 0';
+      }
+      if (row.reorderThreshold.trim() === '' || !Number.isInteger(threshNum) || threshNum < 0) {
+        errs.reorderThreshold = 'Must be >= 0';
+      }
+      if (expiry && !isValidIsoDate(expiry)) {
+        errs.expiryDate = 'Invalid YYYY-MM-DD';
+      }
+
+      if (itemName) {
+        const dedup = [itemName.toLowerCase(), strength.toLowerCase(), batch.toLowerCase()].join('::');
+        if (seenKeys.has(dedup)) {
+          errs.itemName = `Duplicate of row ${(seenKeys.get(dedup) ?? 0) + 1}`;
+        } else {
+          seenKeys.set(dedup, idx);
+        }
+      }
+
+      if (Object.keys(errs).length > 0) {
+        errorsByRow[idx] = errs;
+      }
+    });
+
+    setBulkRowErrors(errorsByRow);
+    const hasErrors = Object.keys(errorsByRow).length > 0;
+    setBulkValidated(!hasErrors);
+    setBulkBannerError(
+      hasErrors ? `Please fix validation errors in ${Object.keys(errorsByRow).length} row(s) before saving.` : null,
+    );
+    return !hasErrors;
+  };
+
+  const handleBulkSave = async () => {
+    if (savingBulk) return;
+    if (!validateAllBulkRows(bulkRows)) return;
+    setSavingBulk(true);
+    setBulkBannerError(null);
+    try {
+      const payload = bulkRows.map((row) => ({
+        itemName: row.itemName.trim(),
+        category: row.category.trim(),
+        strengthFormulation: row.strengthFormulation.trim() || undefined,
+        storageUnit: row.storageUnit.trim(),
+        currentStock: Number(row.currentStock),
+        unit: row.unit.trim(),
+        reorderThreshold: Number(row.reorderThreshold),
+        batchNumber: row.batchNumber.trim() || undefined,
+        expiryDate: row.expiryDate.trim() || undefined,
+      }));
+      const result = await state.bulkCreateInventoryItems(payload);
+      setBulkOpen(false);
+      setBulkRows([createEmptyBulkRow(0)]);
+      setBulkRowErrors({});
+      setBulkValidated(false);
+      setBulkSuccessMessage(`${result.createdCount} medicine stock record(s) added to inventory.`);
+    } catch (err) {
+      setBulkBannerError(err instanceof Error ? err.message : 'Bulk save failed.');
+    } finally {
+      setSavingBulk(false);
+    }
+  };
+
   const pageHeader = (
-    <div className="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <h2 className="text-xl font-bold font-heading text-on-surface">Inventory</h2>
-        <p className="text-sm text-on-surface-variant mt-0.5">
-          Track facility medication stock levels and reorder alerts.
-        </p>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-xl font-bold font-heading text-on-surface">Inventory</h2>
+          <p className="text-sm text-on-surface-variant mt-0.5">
+            Track facility medication stock levels and reorder alerts.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setBulkBannerError(null);
+              setBulkRowErrors({});
+              setBulkValidated(false);
+              setBulkOpen(true);
+            }}
+            leadingIcon={<Layers className="w-4 h-4" />}
+          >
+            Bulk Add Medicines
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setAddError(null);
+              setAddOpen(true);
+            }}
+            leadingIcon={<Plus className="w-4 h-4" />}
+          >
+            Add Stock Item
+          </Button>
+        </div>
       </div>
-      <Button
-        variant="primary"
-        onClick={() => {
-          setAddError(null);
-          setAddOpen(true);
-        }}
-        leadingIcon={<Plus className="w-4 h-4" />}
-      >
-        Add Stock Item
-      </Button>
+      {bulkSuccessMessage && (
+        <div className="rounded-md border border-success/40 bg-success/10 px-3 py-2 text-xs text-on-surface flex items-center justify-between gap-2">
+          <span>{bulkSuccessMessage}</span>
+          <Button variant="ghost" size="compact" onClick={() => setBulkSuccessMessage(null)}>
+            Dismiss
+          </Button>
+        </div>
+      )}
     </div>
   );
 
@@ -557,6 +707,222 @@ export function OrgInventoryView() {
       />
       {adjustDialog}
       {addDialog}
+      <Dialog
+        open={bulkOpen}
+        onOpenChange={(open) => {
+          if (!open && !savingBulk) {
+            setBulkOpen(false);
+          }
+        }}
+      >
+        <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Bulk Add Medicines to Inventory</DialogTitle>
+            <DialogDescription>
+              Add up to 50 medicine stock items in one atomic batch. All rows are validated before
+              saving, and inventory entry does not create medication schedules or prescriptions.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 mt-2">
+            <div className="overflow-x-auto border border-outline-variant rounded-md">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-outline-variant bg-surface-container">
+                    {[
+                      '#',
+                      'Medicine Name *',
+                      'Category *',
+                      'Strength / Formulation',
+                      'Storage Location *',
+                      'Current Stock *',
+                      'Unit *',
+                      'Reorder Threshold *',
+                      'Batch Number',
+                      'Expiry Date',
+                      'Remove',
+                    ].map((h) => (
+                      <th
+                        key={h}
+                        className="text-left font-medium text-on-surface-variant px-2 py-2 whitespace-nowrap"
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant/60">
+                  {bulkRows.map((row, idx) => {
+                    const errs = bulkRowErrors[idx] ?? {};
+                    const updateField = (field: keyof BulkRowDraft, value: string) => {
+                      setBulkValidated(false);
+                      setBulkRows((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, [field]: value } : r)),
+                      );
+                    };
+                    return (
+                      <tr key={row.key} className="align-top">
+                        <td className="px-2 py-2 font-mono text-on-surface-variant">{idx + 1}</td>
+                        <td className="px-1.5 py-1.5 min-w-[150px]">
+                          <Input
+                            value={row.itemName}
+                            onChange={(e) => updateField('itemName', e.target.value)}
+                            placeholder="Paracetamol"
+                            aria-label={`Row ${idx + 1} Medicine Name`}
+                          />
+                          {errs.itemName && <p className="text-[11px] text-error mt-0.5">{errs.itemName}</p>}
+                        </td>
+                        <td className="px-1.5 py-1.5 min-w-[120px]">
+                          <Input
+                            value={row.category}
+                            onChange={(e) => updateField('category', e.target.value)}
+                            placeholder="Medication"
+                            aria-label={`Row ${idx + 1} Category`}
+                          />
+                          {errs.category && <p className="text-[11px] text-error mt-0.5">{errs.category}</p>}
+                        </td>
+                        <td className="px-1.5 py-1.5 min-w-[130px]">
+                          <Input
+                            value={row.strengthFormulation}
+                            onChange={(e) => updateField('strengthFormulation', e.target.value)}
+                            placeholder="500mg Tablet"
+                            aria-label={`Row ${idx + 1} Strength or Formulation`}
+                          />
+                        </td>
+                        <td className="px-1.5 py-1.5 min-w-[140px]">
+                          <Input
+                            value={row.storageUnit}
+                            onChange={(e) => updateField('storageUnit', e.target.value)}
+                            placeholder="Cabinet A"
+                            aria-label={`Row ${idx + 1} Storage Location`}
+                          />
+                          {errs.storageUnit && <p className="text-[11px] text-error mt-0.5">{errs.storageUnit}</p>}
+                        </td>
+                        <td className="px-1.5 py-1.5 min-w-[95px]">
+                          <Input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={row.currentStock}
+                            onChange={(e) => updateField('currentStock', e.target.value)}
+                            aria-label={`Row ${idx + 1} Current Stock`}
+                          />
+                          {errs.currentStock && <p className="text-[11px] text-error mt-0.5">{errs.currentStock}</p>}
+                        </td>
+                        <td className="px-1.5 py-1.5 min-w-[95px]">
+                          <Input
+                            value={row.unit}
+                            onChange={(e) => updateField('unit', e.target.value)}
+                            placeholder="Tablets"
+                            aria-label={`Row ${idx + 1} Unit`}
+                          />
+                          {errs.unit && <p className="text-[11px] text-error mt-0.5">{errs.unit}</p>}
+                        </td>
+                        <td className="px-1.5 py-1.5 min-w-[95px]">
+                          <Input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={row.reorderThreshold}
+                            onChange={(e) => updateField('reorderThreshold', e.target.value)}
+                            aria-label={`Row ${idx + 1} Reorder Threshold`}
+                          />
+                          {errs.reorderThreshold && (
+                            <p className="text-[11px] text-error mt-0.5">{errs.reorderThreshold}</p>
+                          )}
+                        </td>
+                        <td className="px-1.5 py-1.5 min-w-[115px]">
+                          <Input
+                            value={row.batchNumber}
+                            onChange={(e) => updateField('batchNumber', e.target.value)}
+                            placeholder="Optional"
+                            aria-label={`Row ${idx + 1} Batch Number`}
+                          />
+                        </td>
+                        <td className="px-1.5 py-1.5 min-w-[135px]">
+                          <Input
+                            type="date"
+                            value={row.expiryDate}
+                            onChange={(e) => updateField('expiryDate', e.target.value)}
+                            aria-label={`Row ${idx + 1} Expiry Date`}
+                          />
+                          {errs.expiryDate && <p className="text-[11px] text-error mt-0.5">{errs.expiryDate}</p>}
+                        </td>
+                        <td className="px-1.5 py-1.5">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="compact"
+                            disabled={bulkRows.length <= 1 || savingBulk}
+                            onClick={() => {
+                              setBulkValidated(false);
+                              setBulkRows((prev) => prev.filter((_, i) => i !== idx));
+                              setBulkRowErrors({});
+                            }}
+                            aria-label={`Remove row ${idx + 1}`}
+                          >
+                            <Trash2 className="w-4 h-4 text-error" />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="compact"
+                disabled={bulkRows.length >= 50 || savingBulk}
+                onClick={() => {
+                  setBulkValidated(false);
+                  setBulkRows((prev) => [...prev, createEmptyBulkRow(prev.length)]);
+                }}
+                leadingIcon={<Plus className="w-3.5 h-3.5" />}
+              >
+                Add Another Medicine ({bulkRows.length}/50)
+              </Button>
+              {bulkValidated && !bulkBannerError && (
+                <span className="text-xs text-success font-medium">
+                  All {bulkRows.length} row(s) validated and ready to save.
+                </span>
+              )}
+            </div>
+
+            {bulkBannerError && <p className="text-xs text-error">{bulkBannerError}</p>}
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-outline-variant">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={savingBulk}
+                onClick={() => setBulkOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={savingBulk}
+                onClick={() => validateAllBulkRows(bulkRows)}
+              >
+                Validate All
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={savingBulk}
+                onClick={() => void handleBulkSave()}
+              >
+                {savingBulk ? 'Saving Medicines...' : `Save All Medicines (${bulkRows.length})`}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

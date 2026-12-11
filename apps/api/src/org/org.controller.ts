@@ -6,7 +6,7 @@ import {
   SupabaseAuthGuard,
   type AuthContext,
 } from '../auth/auth-context';
-import { OrgService } from './org.service';
+import { OrgService, type BulkInventoryItemInput } from './org.service';
 
 @Controller('org')
 @UseGuards(SupabaseAuthGuard, RolesGuard)
@@ -38,6 +38,14 @@ export class OrgController {
     },
   ) {
     return this.orgService.createInventoryItem(auth, body);
+  }
+
+  @Post('inventory/bulk')
+  bulkCreateInventoryItems(
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: { items: BulkInventoryItemInput[] },
+  ) {
+    return this.orgService.bulkCreateInventoryItems(auth, body?.items ?? []);
   }
 
   @Post('inventory/:itemId/adjust')

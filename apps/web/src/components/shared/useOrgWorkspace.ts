@@ -158,11 +158,11 @@ function useOrgWorkspaceState() {
       const base = getApiBaseUrl();
 
       const [dashRes, invRes, alertRes, staffRes, shiftsRes] = await Promise.all([
-        fetch(`${base}/api/org/dashboard`, { headers }),
-        fetch(`${base}/api/org/inventory`, { headers }),
-        fetch(`${base}/api/org/alerts`, { headers }),
-        fetch(`${base}/api/staff?pageSize=50`, { headers }),
-        fetch(`${base}/api/org/shifts`, { headers }),
+        fetch(`${base}/api/org/dashboard`, { headers, cache: 'no-store' }),
+        fetch(`${base}/api/org/inventory`, { headers, cache: 'no-store' }),
+        fetch(`${base}/api/org/alerts`, { headers, cache: 'no-store' }),
+        fetch(`${base}/api/staff?pageSize=50`, { headers, cache: 'no-store' }),
+        fetch(`${base}/api/org/shifts`, { headers, cache: 'no-store' }),
       ]);
 
       const failed = [dashRes, invRes, alertRes, staffRes, shiftsRes].find((r) => !r.ok);
@@ -205,11 +205,14 @@ function useOrgWorkspaceState() {
           id: string;
           itemName: string;
           category: string;
+          strengthFormulation?: string | null;
           unit: string;
           storageUnit: string;
           currentStock: number;
           reorderThreshold: number;
           alertState: 'OK' | 'Low' | 'Reorder';
+          batchNumber?: string | null;
+          expiryDate?: string | null;
           lastUpdated: string;
         }>).map((item) => ({
           ...item,
@@ -368,6 +371,43 @@ function useOrgWorkspaceState() {
         throw new Error(body?.message || `Failed to create inventory item (${res.status})`);
       }
       await refresh();
+    },
+    [refresh],
+  );
+
+  const bulkCreateInventoryItems = useCallback(
+    async (
+      items: Array<{
+        itemName: string;
+        category: string;
+        strengthFormulation?: string;
+        storageUnit: string;
+        currentStock: number;
+        unit: string;
+        reorderThreshold: number;
+        batchNumber?: string;
+        expiryDate?: string;
+      }>,
+    ): Promise<{ createdCount: number }> => {
+      const token = await getAccessToken();
+      if (!token) throw new Error('Authentication required');
+      const res = await fetch(`${getApiBaseUrl()}/api/org/inventory/bulk`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ items }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        createdCount?: number;
+        message?: string;
+      } | null;
+      if (!res.ok) {
+        throw new Error(body?.message || `Bulk inventory creation failed (${res.status})`);
+      }
+      await refresh();
+      return { createdCount: body?.createdCount ?? items.length };
     },
     [refresh],
   );
@@ -536,6 +576,7 @@ function useOrgWorkspaceState() {
     setInventoryAlertFilter,
     adjustInventoryStock,
     createInventoryItem,
+    bulkCreateInventoryItems,
     orgAlerts,
     alertSummary,
     filteredAlerts,

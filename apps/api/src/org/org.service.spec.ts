@@ -1,12 +1,20 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { computeInventoryAlertState, computeShiftStatus, OrgService } from './org.service';
+import {
+  computeInventoryAlertState,
+  computeShiftStatus,
+  OrgService,
+  validateBulkInventoryItems,
+} from './org.service';
 import { computeDutyStatusFromShift } from './shift-status';
 import type { AuthContext } from '../auth/auth-context';
 
 describe('OrgService helpers', () => {
   test('computeInventoryAlertState derives OK, Low, Reorder thresholds', () => {
+    expect(computeInventoryAlertState(0, 0)).toBe('Reorder');
+    expect(computeInventoryAlertState(0, 10)).toBe('Reorder');
     expect(computeInventoryAlertState(5, 10)).toBe('Reorder');
-    expect(computeInventoryAlertState(10, 10)).toBe('Reorder');
+    expect(computeInventoryAlertState(10, 10)).toBe('Low');
+    expect(computeInventoryAlertState(15, 5)).toBe('Low');
     expect(computeInventoryAlertState(15, 10)).toBe('Low');
     expect(computeInventoryAlertState(20, 10)).toBe('Low');
     expect(computeInventoryAlertState(21, 10)).toBe('OK');
@@ -93,5 +101,65 @@ describe('OrgService helpers', () => {
         reorderThreshold: 5,
       }),
     ).rejects.toThrow(BadRequestException);
+
+    await expect(svc.bulkCreateInventoryItems(noOrgAuth, [])).rejects.toThrow(ForbiddenException);
+    await expect(svc.bulkCreateInventoryItems(validAuth, [])).rejects.toThrow(BadRequestException);
+  });
+
+  test('validateBulkInventoryItems validates 20 medicines, empty fields, negative stock, invalid expiry, and duplicates', () => {
+    const twentyValid = Array.from({ length: 20 }, (_, i) => ({
+      itemName: `Medicine ${i + 1}`,
+      category: 'Medication',
+      strengthFormulation: '500mg Tablet',
+      storageUnit: 'Cabinet A',
+      currentStock: 25 + i,
+      unit: 'Tablets',
+      reorderThreshold: 10,
+      batchNumber: `BATCH-${i + 1}`,
+      expiryDate: '2027-06-30',
+    }));
+    const validRes = validateBulkInventoryItems(twentyValid);
+    expect(validRes.rowErrors).toHaveLength(0);
+    expect(validRes.normalized).toHaveLength(20);
+
+    const invalidBatch = validateBulkInventoryItems([
+      {
+        itemName: '',
+        category: 'Medication',
+        storageUnit: '',
+        currentStock: -5,
+        unit: 'Tablets',
+        reorderThreshold: -1,
+        expiryDate: '2026-02-30',
+      },
+      {
+        itemName: 'Paracetamol',
+        category: 'Medication',
+        strengthFormulation: '500mg',
+        storageUnit: 'Shelf A',
+        currentStock: 10,
+        unit: 'Tablets',
+        reorderThreshold: 5,
+        batchNumber: 'B1',
+        expiryDate: '2027-01-15',
+      },
+      {
+        itemName: 'paracetamol',
+        category: 'Medication',
+        strengthFormulation: '500mg',
+        storageUnit: 'Shelf B',
+        currentStock: 15,
+        unit: 'Tablets',
+        reorderThreshold: 5,
+        batchNumber: 'b1',
+        expiryDate: '2027-01-15',
+      },
+    ]);
+    expect(invalidBatch.rowErrors.some((e) => e.rowIndex === 0 && e.field === 'itemName')).toBe(true);
+    expect(invalidBatch.rowErrors.some((e) => e.rowIndex === 0 && e.field === 'storageUnit')).toBe(true);
+    expect(invalidBatch.rowErrors.some((e) => e.rowIndex === 0 && e.field === 'currentStock')).toBe(true);
+    expect(invalidBatch.rowErrors.some((e) => e.rowIndex === 0 && e.field === 'reorderThreshold')).toBe(true);
+    expect(invalidBatch.rowErrors.some((e) => e.rowIndex === 0 && e.field === 'expiryDate')).toBe(true);
+    expect(invalidBatch.rowErrors.some((e) => e.rowIndex === 2 && e.message.includes('Duplicate'))).toBe(true);
   });
 });

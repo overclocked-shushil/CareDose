@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -58,9 +59,125 @@ export function computeInventoryAlertState(
   currentStock: number,
   reorderThreshold: number,
 ): 'OK' | 'Low' | 'Reorder' {
-  if (currentStock <= reorderThreshold) return 'Reorder';
+  if (currentStock === 0 || currentStock < reorderThreshold) return 'Reorder';
   if (currentStock <= reorderThreshold + 10) return 'Low';
   return 'OK';
+}
+
+export interface BulkInventoryItemInput {
+  itemName: string;
+  category: string;
+  strengthFormulation?: string;
+  storageUnit: string;
+  currentStock: number;
+  unit: string;
+  reorderThreshold: number;
+  batchNumber?: string;
+  expiryDate?: string;
+}
+
+export interface BulkInventoryRowError {
+  rowIndex: number;
+  field: string;
+  message: string;
+}
+
+function isValidIsoCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map((n) => Number.parseInt(n, 10));
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+export function validateBulkInventoryItems(items: BulkInventoryItemInput[]): {
+  normalized: Array<{
+    itemName: string;
+    category: string;
+    strengthFormulation: string | null;
+    storageUnit: string;
+    currentStock: number;
+    unit: string;
+    reorderThreshold: number;
+    batchNumber: string | null;
+    expiryDate: string | null;
+  }>;
+  rowErrors: BulkInventoryRowError[];
+} {
+  const rowErrors: BulkInventoryRowError[] = [];
+  const normalized: Array<{
+    itemName: string;
+    category: string;
+    strengthFormulation: string | null;
+    storageUnit: string;
+    currentStock: number;
+    unit: string;
+    reorderThreshold: number;
+    batchNumber: string | null;
+    expiryDate: string | null;
+  }> = [];
+
+  const seenKeys = new Map<string, number>();
+
+  items.forEach((raw, idx) => {
+    const itemName = raw.itemName?.trim() ?? '';
+    const category = raw.category?.trim() ?? '';
+    const strengthFormulation = raw.strengthFormulation?.trim() || null;
+    const storageUnit = raw.storageUnit?.trim() ?? '';
+    const unit = raw.unit?.trim() ?? '';
+    const batchNumber = raw.batchNumber?.trim() || null;
+    const expiryDate = raw.expiryDate?.trim() || null;
+    const currentStock = Number(raw.currentStock);
+    const reorderThreshold = Number(raw.reorderThreshold);
+
+    if (!itemName) rowErrors.push({ rowIndex: idx, field: 'itemName', message: 'Medicine name is required.' });
+    if (!category) rowErrors.push({ rowIndex: idx, field: 'category', message: 'Category is required.' });
+    if (!storageUnit) rowErrors.push({ rowIndex: idx, field: 'storageUnit', message: 'Storage location is required.' });
+    if (!unit) rowErrors.push({ rowIndex: idx, field: 'unit', message: 'Unit is required.' });
+    if (!Number.isInteger(currentStock) || currentStock < 0) {
+      rowErrors.push({ rowIndex: idx, field: 'currentStock', message: 'Current stock must be a non-negative integer.' });
+    }
+    if (!Number.isInteger(reorderThreshold) || reorderThreshold < 0) {
+      rowErrors.push({ rowIndex: idx, field: 'reorderThreshold', message: 'Reorder threshold must be a non-negative integer.' });
+    }
+    if (expiryDate && !isValidIsoCalendarDate(expiryDate)) {
+      rowErrors.push({ rowIndex: idx, field: 'expiryDate', message: 'Expiry date must be a valid YYYY-MM-DD date.' });
+    }
+
+    if (itemName) {
+      const dedupKey = [
+        itemName.toLowerCase(),
+        (strengthFormulation ?? '').toLowerCase(),
+        (batchNumber ?? '').toLowerCase(),
+      ].join('::');
+      if (seenKeys.has(dedupKey)) {
+        rowErrors.push({
+          rowIndex: idx,
+          field: 'itemName',
+          message: `Duplicate medicine entry (matches row ${(seenKeys.get(dedupKey) ?? 0) + 1}).`,
+        });
+      } else {
+        seenKeys.set(dedupKey, idx);
+      }
+    }
+
+    normalized.push({
+      itemName,
+      category,
+      strengthFormulation,
+      storageUnit,
+      currentStock,
+      unit,
+      reorderThreshold,
+      batchNumber,
+      expiryDate,
+    });
+  });
+
+  return { normalized, rowErrors };
 }
 
 @Injectable()
@@ -377,7 +494,7 @@ export class OrgService {
         .schema('clinical')
         .from('inventory_items')
         .select(
-          'id, item_name, category, unit, storage_unit, current_stock, reorder_threshold, alert_state, updated_at',
+          'id, item_name, category, strength_formulation, unit, storage_unit, current_stock, reorder_threshold, alert_state, batch_number, expiry_date, updated_at',
         )
         .eq('organization_id', orgId)
         .order('alert_state', { ascending: false })
@@ -398,11 +515,14 @@ export class OrgService {
       id: string;
       item_name: string;
       category: string;
+      strength_formulation: string | null;
       unit: string;
       storage_unit: string;
       current_stock: number;
       reorder_threshold: number;
       alert_state: 'OK' | 'Low' | 'Reorder';
+      batch_number: string | null;
+      expiry_date: string | null;
       updated_at: string;
     }>;
 
@@ -411,11 +531,14 @@ export class OrgService {
         id: r.id,
         itemName: r.item_name,
         category: r.category,
+        strengthFormulation: r.strength_formulation,
         unit: r.unit,
         storageUnit: r.storage_unit,
         currentStock: r.current_stock,
         reorderThreshold: r.reorder_threshold,
         alertState: r.alert_state,
+        batchNumber: r.batch_number,
+        expiryDate: r.expiry_date,
         lastUpdated: r.updated_at,
       })),
       summary: {
@@ -482,6 +605,9 @@ export class OrgService {
       .single();
 
     if (error || !created) {
+      if (error?.code === '23505') {
+        throw new ConflictException('A matching medicine/batch entry already exists in inventory.');
+      }
       throw new InternalServerErrorException(`Failed to create inventory item: ${error?.message ?? 'unknown'}`);
     }
 
@@ -516,7 +642,86 @@ export class OrgService {
       })
       .then(() => undefined, () => undefined);
 
+    await this.syncOrgInventoryAlerts(orgId, auth.userId);
+
     return created;
+  }
+
+  async bulkCreateInventoryItems(
+    auth: AuthContext,
+    items: BulkInventoryItemInput[],
+  ) {
+    const orgId = this.requireOrgId(auth);
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new BadRequestException('At least one medicine row is required.');
+    }
+    if (items.length > 50) {
+      throw new BadRequestException('Maximum 50 medicine rows can be submitted in one batch.');
+    }
+
+    const { normalized, rowErrors } = validateBulkInventoryItems(items);
+    if (rowErrors.length > 0) {
+      throw new BadRequestException({
+        message: `Validation failed on ${rowErrors.length} field(s). Please review highlighted rows.`,
+        rowErrors,
+      });
+    }
+
+    const supabase = getSupabaseAdminClient();
+    const { data, error } = await supabase
+      .schema('clinical')
+      .rpc('bulk_add_inventory_items', {
+        p_organization_id: orgId,
+        p_actor_id: auth.userId,
+        p_actor_role: auth.role,
+        p_items: normalized,
+      });
+
+    if (error) {
+      if (error.code === '23505') {
+        throw new ConflictException(
+          'Duplicate medicine/batch detected against existing organization inventory. Batch rolled back.',
+        );
+      }
+      throw new InternalServerErrorException(
+        `Bulk inventory creation failed and was rolled back: ${error.message}`,
+      );
+    }
+
+    const createdRows = (data ?? []) as Array<{
+      id: string;
+      item_name: string;
+      category: string;
+      strength_formulation: string | null;
+      unit: string;
+      storage_unit: string;
+      current_stock: number;
+      reorder_threshold: number;
+      alert_state: 'OK' | 'Low' | 'Reorder';
+      batch_number: string | null;
+      expiry_date: string | null;
+      updated_at: string;
+    }>;
+
+    await this.syncOrgInventoryAlerts(orgId, auth.userId);
+
+    return {
+      createdCount: createdRows.length,
+      items: createdRows.map((r) => ({
+        id: r.id,
+        itemName: r.item_name,
+        category: r.category,
+        strengthFormulation: r.strength_formulation,
+        unit: r.unit,
+        storageUnit: r.storage_unit,
+        currentStock: r.current_stock,
+        reorderThreshold: r.reorder_threshold,
+        alertState: r.alert_state,
+        batchNumber: r.batch_number,
+        expiryDate: r.expiry_date,
+        lastUpdated: r.updated_at,
+      })),
+    };
   }
 
   async adjustInventoryStock(
@@ -643,6 +848,8 @@ export class OrgService {
       })
       .then(() => undefined, () => undefined);
 
+    await this.syncOrgInventoryAlerts(orgId, auth.userId);
+
     return {
       id: updated.id,
       itemName: updated.item_name,
@@ -656,9 +863,148 @@ export class OrgService {
     };
   }
 
+  private async syncOrgInventoryAlerts(orgId: string, actorUserId?: string): Promise<void> {
+    const supabase = getSupabaseAdminClient();
+    const nowIso = new Date().toISOString();
+
+    const [{ data: items, error: invErr }, { data: openAlerts, error: alertErr }] = await Promise.all([
+      supabase
+        .schema('clinical')
+        .from('inventory_items')
+        .select('id, item_name, batch_number, storage_unit, unit, current_stock, reorder_threshold, alert_state')
+        .eq('organization_id', orgId),
+      supabase
+        .schema('clinical')
+        .from('operational_alerts')
+        .select('id, category, severity, title, target_reference, detail, status, created_at')
+        .eq('organization_id', orgId)
+        .in('category', ['Low Stock', 'Reorder Needed'])
+        .in('status', ['open', 'follow_up_required'])
+        .order('created_at', { ascending: false }),
+    ]);
+
+    if (invErr || alertErr) {
+      return;
+    }
+
+    const invRows = (items ?? []) as Array<{
+      id: string;
+      item_name: string;
+      batch_number: string | null;
+      storage_unit: string;
+      unit: string;
+      current_stock: number;
+      reorder_threshold: number;
+      alert_state: 'OK' | 'Low' | 'Reorder';
+    }>;
+
+    const existingAlerts = (openAlerts ?? []) as Array<{
+      id: string;
+      category: string;
+      severity: string;
+      title: string;
+      target_reference: string;
+      detail: string;
+      status: string;
+    }>;
+
+    const alertsByTarget = new Map<string, typeof existingAlerts>();
+    for (const al of existingAlerts) {
+      const list = alertsByTarget.get(al.target_reference) ?? [];
+      list.push(al);
+      alertsByTarget.set(al.target_reference, list);
+    }
+
+    const activeTargets = new Set<string>();
+
+    for (const item of invRows) {
+      const effectiveState = computeInventoryAlertState(item.current_stock, item.reorder_threshold);
+      const targetRef = `${item.item_name}${item.batch_number ? ` · Batch ${item.batch_number}` : ''} · ${item.storage_unit}`;
+      const matching = alertsByTarget.get(targetRef) ?? [];
+
+      if (effectiveState === 'OK') {
+        for (const al of matching) {
+          await supabase
+            .schema('clinical')
+            .from('operational_alerts')
+            .update({
+              status: 'resolved',
+              resolved_at: nowIso,
+              resolved_by: actorUserId ?? null,
+              escalation_status: 'resolved',
+            })
+            .eq('id', al.id)
+            .eq('organization_id', orgId);
+        }
+        continue;
+      }
+
+      activeTargets.add(targetRef);
+      const desiredCategory = effectiveState === 'Reorder' ? 'Reorder Needed' : 'Low Stock';
+      const desiredSeverity = effectiveState === 'Reorder' ? 'error' : 'warning';
+      const desiredTitle =
+        effectiveState === 'Reorder'
+          ? `Reorder Needed: ${item.item_name}`
+          : `Low Stock: ${item.item_name}`;
+      const desiredDetail = `Current stock is ${item.current_stock} ${item.unit} (reorder threshold: ${item.reorder_threshold} ${item.unit}). Storage: ${item.storage_unit}.`;
+
+      if (matching.length === 0) {
+        await supabase
+          .schema('clinical')
+          .from('operational_alerts')
+          .insert({
+            organization_id: orgId,
+            health_id: null,
+            category: desiredCategory,
+            severity: desiredSeverity,
+            title: desiredTitle,
+            target_reference: targetRef,
+            detail: desiredDetail,
+            status: 'open',
+            created_at: nowIso,
+          });
+      } else {
+        const [primary, ...duplicates] = matching;
+        if (
+          primary.category !== desiredCategory ||
+          primary.severity !== desiredSeverity ||
+          primary.title !== desiredTitle ||
+          primary.detail !== desiredDetail
+        ) {
+          await supabase
+            .schema('clinical')
+            .from('operational_alerts')
+            .update({
+              category: desiredCategory,
+              severity: desiredSeverity,
+              title: desiredTitle,
+              detail: desiredDetail,
+            })
+            .eq('id', primary.id)
+            .eq('organization_id', orgId);
+        }
+        for (const dup of duplicates) {
+          await supabase
+            .schema('clinical')
+            .from('operational_alerts')
+            .update({
+              status: 'resolved',
+              resolved_at: nowIso,
+              resolved_by: actorUserId ?? null,
+              escalation_status: 'resolved',
+            })
+            .eq('id', dup.id)
+            .eq('organization_id', orgId);
+        }
+      }
+    }
+  }
+
   async getAlerts(auth: AuthContext, filters: { category?: string; status?: string }) {
     const orgId = this.requireOrgId(auth);
     const supabase = getSupabaseAdminClient();
+
+    await this.syncOrgInventoryAlerts(orgId, auth.userId);
 
     const { data: dbAlerts, error } = await supabase
       .schema('clinical')
