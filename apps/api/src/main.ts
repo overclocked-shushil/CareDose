@@ -12,12 +12,12 @@ async function bootstrap() {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  const allowedOrigins =
-    configuredOrigins.length > 0
-      ? configuredOrigins
-      : process.env.NODE_ENV === 'production'
-        ? []
-        : ['http://localhost:3000', 'http://localhost:3002'];
+  const devDefaults =
+    process.env.NODE_ENV === 'production'
+      ? []
+      : ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:3002'];
+
+  const allowedOrigins = Array.from(new Set([...configuredOrigins, ...devDefaults]));
 
   app.setGlobalPrefix('api');
   app.enableCors({
