@@ -11,7 +11,28 @@ import type { AuthContext } from '../auth/auth-context';
 import { decryptVaultFields } from '../auth/identity-vault.crypto';
 import { getSupabaseAdminClient } from '../auth/supabase-admin';
 import { maskHealthId } from '../people/health-id';
+import { getZonedDateAndMinutes } from '../org/shift-status';
 import { TwilioSmsService } from '../reminders/twilio-sms.service';
+
+export type ScheduleLifecycleStatus = 'upcoming' | 'active' | 'expired' | 'inactive';
+
+export function computeScheduleLifecycleStatus(
+  row: { is_active: boolean; start_date: string; end_date: string | null },
+  options: { timezone?: string | null; now?: Date } = {},
+): ScheduleLifecycleStatus {
+  if (!row.is_active) {
+    return 'inactive';
+  }
+  const tz = options.timezone?.trim() || 'Asia/Kolkata';
+  const todayDate = getZonedDateAndMinutes(tz, options.now).dateStr;
+  if (row.start_date > todayDate) {
+    return 'upcoming';
+  }
+  if (row.end_date && row.end_date < todayDate) {
+    return 'expired';
+  }
+  return 'active';
+}
 
 export const DEMO_NURSE_ALERT_SMS_BODY = 'Alert!! You have to give medicine to patients';
 const NURSE_CAREGIVER_ROLES = [
@@ -200,14 +221,28 @@ export class MedicationSchedulesService {
     return result;
   }
 
+  private async getOrganizationTimezone(orgId: string): Promise<string> {
+    const supabase = getSupabaseAdminClient();
+    const { data } = await supabase
+      .schema('public')
+      .from('organizations')
+      .select('timezone')
+      .eq('id', orgId)
+      .maybeSingle();
+    return ((data as { timezone?: string } | null)?.timezone ?? 'Asia/Kolkata').trim() || 'Asia/Kolkata';
+  }
+
   private mapScheduleRow(
     row: ScheduleRow,
     residentInfo?: { name: string; roomBed: string; patientStatus: string },
+    orgTimezone = 'Asia/Kolkata',
   ) {
     const startTime = (row.window_start_time_ist ?? row.scheduled_time_ist).slice(0, 5);
     const endTime = (
       row.window_end_time_ist ?? addSixtyMinutesTime(row.scheduled_time_ist)
     ).slice(0, 5);
+    const effectiveTz = row.timezone || orgTimezone || 'Asia/Kolkata';
+    const status = computeScheduleLifecycleStatus(row, { timezone: effectiveTz });
     return {
       id: row.id,
       organizationId: row.organization_id,
@@ -225,10 +260,11 @@ export class MedicationSchedulesService {
       windowStartTimeIst: startTime,
       windowEndTimeIst: endTime,
       isOvernight: endTime <= startTime,
-      timezone: row.timezone ?? 'Asia/Kolkata',
+      timezone: effectiveTz,
       startDate: row.start_date,
       endDate: row.end_date,
       isActive: row.is_active,
+      status,
       operationalNotes: row.operational_notes,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -248,6 +284,7 @@ export class MedicationSchedulesService {
   ) {
     const orgId = this.requireOrgId(auth);
     const supabase = getSupabaseAdminClient();
+    const orgTimezone = await this.getOrganizationTimezone(orgId);
 
     let query = supabase
       .schema('clinical')
@@ -261,11 +298,6 @@ export class MedicationSchedulesService {
 
     if (filters.healthId?.trim()) {
       query = query.eq('health_id', filters.healthId.trim());
-    }
-    if (filters.status === 'active') {
-      query = query.eq('is_active', true);
-    } else if (filters.status === 'inactive') {
-      query = query.eq('is_active', false);
     }
     if (filters.window && ALLOWED_WINDOWS.includes(filters.window as ScheduleWindow)) {
       query = query.eq('scheduled_window', filters.window);
@@ -282,24 +314,34 @@ export class MedicationSchedulesService {
     const healthIds = Array.from(new Set(rows.map((r) => r.health_id)));
     const residentMap = await this.resolveResidentNames(orgId, healthIds);
 
-    const mapped = rows.map((r) => this.mapScheduleRow(r, residentMap.get(r.health_id)));
+    const mapped = rows.map((r) => this.mapScheduleRow(r, residentMap.get(r.health_id), orgTimezone));
     const q = filters.search?.trim().toLowerCase() ?? '';
-    const filtered = q
-      ? mapped.filter(
-          (item) =>
-            item.residentName.toLowerCase().includes(q) ||
-            item.healthId.toLowerCase().includes(q) ||
-            item.maskedHealthId.toLowerCase().includes(q) ||
-            item.medicationName.toLowerCase().includes(q) ||
-            item.prescribingClinicianRef.toLowerCase().includes(q),
-        )
-      : mapped;
+    const statusFilter = filters.status?.trim().toLowerCase();
+    const filtered = mapped.filter((item) => {
+      if (
+        statusFilter &&
+        ['upcoming', 'active', 'expired', 'inactive'].includes(statusFilter) &&
+        item.status !== statusFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.residentName.toLowerCase().includes(q) ||
+        item.healthId.toLowerCase().includes(q) ||
+        item.maskedHealthId.toLowerCase().includes(q) ||
+        item.medicationName.toLowerCase().includes(q) ||
+        item.prescribingClinicianRef.toLowerCase().includes(q)
+      );
+    });
 
     const summary = {
-      totalSchedules: rows.length,
-      activeSchedules: rows.filter((r) => r.is_active).length,
-      inactiveSchedules: rows.filter((r) => !r.is_active).length,
-      residentsCovered: new Set(rows.filter((r) => r.is_active).map((r) => r.health_id)).size,
+      totalSchedules: mapped.length,
+      activeSchedules: mapped.filter((m) => m.status === 'active').length,
+      upcomingSchedules: mapped.filter((m) => m.status === 'upcoming').length,
+      expiredSchedules: mapped.filter((m) => m.status === 'expired').length,
+      inactiveSchedules: mapped.filter((m) => m.status === 'inactive').length,
+      residentsCovered: new Set(mapped.filter((m) => m.status === 'active').map((m) => m.healthId)).size,
     };
 
     const page = Math.max(1, filters.page ?? 1);

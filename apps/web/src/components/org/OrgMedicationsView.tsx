@@ -46,6 +46,7 @@ interface ScheduleItem {
   startDate: string;
   endDate: string | null;
   isActive: boolean;
+  status?: 'upcoming' | 'active' | 'expired' | 'inactive';
   operationalNotes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -54,6 +55,8 @@ interface ScheduleItem {
 interface ScheduleSummary {
   totalSchedules: number;
   activeSchedules: number;
+  upcomingSchedules?: number;
+  expiredSchedules?: number;
   inactiveSchedules: number;
   residentsCovered: number;
 }
@@ -127,11 +130,24 @@ async function getToken(): Promise<string | null> {
   return session?.access_token ?? null;
 }
 
+function scheduleStatusBadge(item: ScheduleItem): {
+  variant: 'success' | 'primary' | 'warning' | 'neutral';
+  label: string;
+} {
+  const st = item.status ?? (item.isActive ? 'active' : 'inactive');
+  if (st === 'active') return { variant: 'success', label: 'Active' };
+  if (st === 'upcoming') return { variant: 'primary', label: 'Upcoming' };
+  if (st === 'expired') return { variant: 'warning', label: 'Expired' };
+  return { variant: 'neutral', label: 'Inactive' };
+}
+
 export function OrgMedicationsView() {
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [summary, setSummary] = useState<ScheduleSummary>({
     totalSchedules: 0,
     activeSchedules: 0,
+    upcomingSchedules: 0,
+    expiredSchedules: 0,
     inactiveSchedules: 0,
     residentsCovered: 0,
   });
@@ -141,7 +157,9 @@ export function OrgMedicationsView() {
   const [banner, setBanner] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'upcoming' | 'active' | 'expired' | 'inactive'
+  >('all');
   const [windowFilter, setWindowFilter] = useState<'all' | ScheduleWindow>('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -207,6 +225,8 @@ export function OrgMedicationsView() {
         schedJson.summary ?? {
           totalSchedules: 0,
           activeSchedules: 0,
+          upcomingSchedules: 0,
+          expiredSchedules: 0,
           inactiveSchedules: 0,
           residentsCovered: 0,
         },
@@ -563,12 +583,13 @@ export function OrgMedicationsView() {
       )}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[
           { label: 'Total Schedules', value: summary.totalSchedules, tone: 'text-on-surface' },
           { label: 'Active Schedules', value: summary.activeSchedules, tone: 'text-success' },
-          { label: 'Inactive Schedules', value: summary.inactiveSchedules, tone: 'text-on-surface-variant' },
-          { label: 'Residents Covered', value: summary.residentsCovered, tone: 'text-primary' },
+          { label: 'Upcoming', value: summary.upcomingSchedules ?? 0, tone: 'text-primary' },
+          { label: 'Expired', value: summary.expiredSchedules ?? 0, tone: 'text-warning' },
+          { label: 'Inactive', value: summary.inactiveSchedules, tone: 'text-on-surface-variant' },
         ].map((kpi) => (
           <Card key={kpi.label} variant="elevated">
             <CardContent className="pt-4 pb-3">
@@ -603,7 +624,7 @@ export function OrgMedicationsView() {
               />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              {(['all', 'active', 'inactive'] as const).map((st) => (
+              {(['all', 'upcoming', 'active', 'expired', 'inactive'] as const).map((st) => (
                 <Button
                   key={st}
                   variant={statusFilter === st ? 'primary' : 'outline'}
@@ -716,9 +737,10 @@ export function OrgMedicationsView() {
                           {item.endDate ? ` → ${item.endDate}` : ' → Ongoing'}
                         </td>
                         <td className="py-3 pr-4">
-                          <Badge variant={item.isActive ? 'success' : 'neutral'}>
-                            {item.isActive ? 'Active' : 'Inactive'}
-                          </Badge>
+                          {(() => {
+                            const badge = scheduleStatusBadge(item);
+                            return <Badge variant={badge.variant}>{badge.label}</Badge>;
+                          })()}
                         </td>
                         <td className="py-3">
                           <div className="flex items-center gap-1.5">
