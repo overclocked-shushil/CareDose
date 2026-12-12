@@ -5,9 +5,11 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { SUPPORTED_LOCALES, type Locale } from '@caredose/shared';
+import { AccountsService } from '../auth/accounts.service';
 import type { AuthContext } from '../auth/auth-context';
 import { decryptVaultFields, encryptVaultFields } from '../auth/identity-vault.crypto';
 import {
@@ -118,6 +120,9 @@ export interface StaffDetail extends StaffSummary {
   professionalRegistrationNumber: string | null;
   registrationCouncil: string | null;
   registrationState: string | null;
+  hasLoginAccount: boolean;
+  accountStatus: 'active' | 'inactive' | null;
+  mustChangePassword: boolean | null;
   shifts: Array<{
     id: string;
     shiftLabel: string;
@@ -201,6 +206,10 @@ function requireNonEmpty(value: string | undefined, label: string, minLen = 2): 
 
 @Injectable()
 export class StaffService {
+  constructor(
+    @Optional() private readonly accountsService?: AccountsService,
+  ) {}
+
   private assertOrgAdmin(actor: AuthContext): string {
     if (actor.role !== 'org_admin') {
       throw new ForbiddenException('Only Organization Admins can manage organization staff.');
@@ -724,7 +733,7 @@ export class StaffService {
     const { data: row, error } = await admin
       .from('organization_staff')
       .select(
-        'id, org_id, user_id, employee_id, staff_role, employment_status, joining_date, preferred_locale, assigned_shift, verification_status, created_at, user_profiles!inner(display_name, login_id)',
+        'id, org_id, user_id, employee_id, staff_role, employment_status, joining_date, preferred_locale, assigned_shift, verification_status, created_at, user_profiles!inner(display_name, login_id, is_active, must_change_password)',
       )
       .eq('id', staffId)
       .eq('org_id', orgId)
@@ -780,12 +789,34 @@ export class StaffService {
       .eq('organization_id', orgId)
       .eq('user_id', row.user_id as string);
 
+    const loginId = (profile?.login_id as string | null) ?? null;
+    const hasLoginAccount = Boolean(row.user_id && loginId);
+    let accountStatus: 'active' | 'inactive' | null = null;
+    let mustChangePassword: boolean | null = null;
+
+    if (hasLoginAccount) {
+      const { data: memberRow } = await admin
+        .from('organization_members')
+        .select('status')
+        .eq('organization_id', orgId)
+        .eq('user_id', row.user_id as string)
+        .maybeSingle();
+
+      const profileActive = Boolean(profile?.is_active);
+      const memberActive = !memberRow || memberRow.status === 'active';
+      accountStatus = profileActive && memberActive ? 'active' : 'inactive';
+      mustChangePassword =
+        typeof profile?.must_change_password === 'boolean'
+          ? profile.must_change_password
+          : null;
+    }
+
     return {
       id: row.id as string,
       orgId: row.org_id as string,
       userId: row.user_id as string,
       employeeId: row.employee_id as string,
-      loginId: (profile?.login_id as string | null) ?? '—',
+      loginId: loginId ?? '—',
       fullName: decrypted.fullName ?? (profile?.display_name as string) ?? (row.employee_id as string),
       staffRole: row.staff_role as StaffRole,
       employmentStatus: row.employment_status as EmploymentStatus,
@@ -815,6 +846,9 @@ export class StaffService {
       professionalRegistrationNumber: decrypted.professionalRegistrationNumber ?? null,
       registrationCouncil: decrypted.registrationCouncil ?? null,
       registrationState: decrypted.registrationState ?? null,
+      hasLoginAccount,
+      accountStatus,
+      mustChangePassword,
       shifts: (shiftRows ?? []).map((s) => ({
         id: s.id as string,
         shiftLabel: `${s.shift_name as string} (${s.time_range as string})`,
@@ -1062,6 +1096,242 @@ export class StaffService {
     });
 
     return { id: staffId, employmentStatus };
+  }
+
+  async provisionStaffAccount(
+    actor: AuthContext,
+    staffId: string,
+  ): Promise<{
+    staffId: string;
+    userId: string;
+    loginId: string;
+    temporaryPassword: string;
+  }> {
+    const orgId = this.assertOrgAdmin(actor);
+    if (!this.accountsService) {
+      throw new InternalServerErrorException('Account provisioning service is unavailable.');
+    }
+
+    const admin = getSupabaseAdminClient();
+    const { data: staff, error } = await admin
+      .from('organization_staff')
+      .select('id, org_id, user_id, employee_id, preferred_locale')
+      .eq('id', staffId)
+      .eq('org_id', orgId)
+      .maybeSingle();
+
+    if (error) {
+      throw new InternalServerErrorException(`Failed to load staff record: ${error.message}`);
+    }
+    if (!staff) {
+      throw new NotFoundException('Staff member not found.');
+    }
+
+    if (staff.user_id) {
+      const { data: existingProfile } = await admin
+        .from('user_profiles')
+        .select('id, login_id')
+        .eq('id', staff.user_id as string)
+        .maybeSingle();
+
+      if (existingProfile?.login_id) {
+        throw new ConflictException(
+          `A nurse login account (${existingProfile.login_id as string}) is already provisioned for this staff member.`,
+        );
+      }
+    }
+
+    let displayName = (staff.employee_id as string) || 'Nurse';
+    let email: string | undefined;
+    let mobileNumber: string | undefined;
+
+    if (staff.user_id) {
+      const { data: vault } = await admin
+        .schema('identity_vault')
+        .from('staff_identities')
+        .select('dek_wrapped, full_name_enc, email_enc, mobile_enc')
+        .eq('user_id', staff.user_id as string)
+        .maybeSingle();
+
+      if (vault?.dek_wrapped) {
+        const decrypted = decryptVaultFields(
+          {
+            fullName: vault.full_name_enc,
+            email: vault.email_enc,
+            mobileNumber: vault.mobile_enc,
+          },
+          vault.dek_wrapped as string,
+        );
+        if (decrypted.fullName) displayName = decrypted.fullName;
+        if (decrypted.email) email = decrypted.email;
+        if (decrypted.mobileNumber) mobileNumber = decrypted.mobileNumber;
+      }
+    }
+
+    const preferredLocale: Locale = SUPPORTED_LOCALES.includes(staff.preferred_locale as Locale)
+      ? (staff.preferred_locale as Locale)
+      : 'en';
+
+    const created = await this.accountsService.createAccount(actor, {
+      accountType: 'nurse_caregiver',
+      displayName,
+      email,
+      mobileNumber,
+      organizationId: orgId,
+      preferredLocale,
+      isActive: true,
+    });
+
+    if (staff.user_id !== created.userId) {
+      await admin
+        .from('organization_staff')
+        .update({ user_id: created.userId })
+        .eq('id', staffId)
+        .eq('org_id', orgId);
+    }
+
+    await this.writeAuditEvent(admin, {
+      eventType: 'STAFF_LOGIN_ACCOUNT_PROVISIONED',
+      category: 'Security Events',
+      actor,
+      organizationId: orgId,
+      resourceType: 'organization_staff',
+      resourceId: staffId,
+      metadata: {
+        targetUserId: created.userId,
+        loginId: created.loginId,
+      },
+    });
+
+    return {
+      staffId,
+      userId: created.userId,
+      loginId: created.loginId,
+      temporaryPassword: created.temporaryPassword ?? '',
+    };
+  }
+
+  async setStaffAccountStatus(
+    actor: AuthContext,
+    staffId: string,
+    isActive: boolean,
+  ): Promise<{
+    staffId: string;
+    userId: string;
+    accountStatus: 'active' | 'inactive';
+  }> {
+    const orgId = this.assertOrgAdmin(actor);
+    if (typeof isActive !== 'boolean') {
+      throw new BadRequestException('isActive must be a boolean.');
+    }
+    if (!this.accountsService) {
+      throw new InternalServerErrorException('Account management service is unavailable.');
+    }
+
+    const admin = getSupabaseAdminClient();
+    const { data: staff, error } = await admin
+      .from('organization_staff')
+      .select('id, org_id, user_id')
+      .eq('id', staffId)
+      .eq('org_id', orgId)
+      .maybeSingle();
+
+    if (error) {
+      throw new InternalServerErrorException(`Failed to load staff record: ${error.message}`);
+    }
+    if (!staff) {
+      throw new NotFoundException('Staff member not found.');
+    }
+    if (!staff.user_id) {
+      throw new NotFoundException('No login account is provisioned for this staff member.');
+    }
+
+    const { data: profile } = await admin
+      .from('user_profiles')
+      .select('login_id')
+      .eq('id', staff.user_id as string)
+      .maybeSingle();
+
+    if (!profile?.login_id) {
+      throw new NotFoundException('No login account is provisioned for this staff member.');
+    }
+
+    const result = await this.accountsService.setAccountStatus(
+      actor,
+      staff.user_id as string,
+      isActive,
+    );
+
+    await this.writeAuditEvent(admin, {
+      eventType: 'STAFF_LOGIN_ACCOUNT_STATUS_UPDATED',
+      category: 'Security Events',
+      actor,
+      organizationId: orgId,
+      resourceType: 'organization_staff',
+      resourceId: staffId,
+      metadata: {
+        targetUserId: result.userId,
+        isActive: result.isActive,
+      },
+    });
+
+    return {
+      staffId,
+      userId: result.userId,
+      accountStatus: result.isActive ? 'active' : 'inactive',
+    };
+  }
+
+  async resetStaffAccountPassword(
+    actor: AuthContext,
+    staffId: string,
+  ): Promise<{
+    staffId: string;
+    userId: string;
+    loginId: string;
+    temporaryPassword: string;
+  }> {
+    const orgId = this.assertOrgAdmin(actor);
+    if (!this.accountsService) {
+      throw new InternalServerErrorException('Account management service is unavailable.');
+    }
+
+    const admin = getSupabaseAdminClient();
+    const { data: staff, error } = await admin
+      .from('organization_staff')
+      .select('id, org_id, user_id')
+      .eq('id', staffId)
+      .eq('org_id', orgId)
+      .maybeSingle();
+
+    if (error) {
+      throw new InternalServerErrorException(`Failed to load staff record: ${error.message}`);
+    }
+    if (!staff) {
+      throw new NotFoundException('Staff member not found.');
+    }
+    if (!staff.user_id) {
+      throw new NotFoundException('No login account is provisioned for this staff member.');
+    }
+
+    const { data: profile } = await admin
+      .from('user_profiles')
+      .select('login_id')
+      .eq('id', staff.user_id as string)
+      .maybeSingle();
+
+    if (!profile?.login_id) {
+      throw new NotFoundException('No login account is provisioned for this staff member.');
+    }
+
+    const reset = await this.accountsService.resetAccountPassword(actor, staff.user_id as string);
+
+    return {
+      staffId,
+      userId: reset.userId,
+      loginId: profile.login_id as string,
+      temporaryPassword: reset.temporaryPassword,
+    };
   }
 
   private async allocateUniqueEmployeeId(

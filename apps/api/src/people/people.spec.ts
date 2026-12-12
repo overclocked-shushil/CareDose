@@ -100,4 +100,28 @@ describe('People Management (Health ID, StaffService, PatientsService)', () => {
       }),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('forbids non-org-admin actors from managing nurse login accounts', async () => {
+    await expect(
+      staffService.provisionStaffAccount(NURSE_ACTOR, 'staff-1'),
+    ).rejects.toThrow(ForbiddenException);
+
+    await expect(
+      staffService.setStaffAccountStatus(NURSE_ACTOR, 'staff-1', false),
+    ).rejects.toThrow(ForbiddenException);
+
+    await expect(
+      staffService.resetStaffAccountPassword(NURSE_ACTOR, 'staff-1'),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('validates isActive boolean when updating nurse login account status', async () => {
+    await expect(
+      staffService.setStaffAccountStatus(
+        ORG_ADMIN_ACTOR,
+        'staff-1',
+        'false' as unknown as boolean,
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

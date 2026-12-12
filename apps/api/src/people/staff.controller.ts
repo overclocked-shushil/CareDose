@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import {
   CurrentAuth,
   Roles,
@@ -73,5 +73,48 @@ export class StaffController {
     @Body() body: { employmentStatus: EmploymentStatus },
   ): Promise<{ id: string; employmentStatus: EmploymentStatus }> {
     return this.staffService.setStaffStatus(actor, staffId, body?.employmentStatus);
+  }
+
+  @Post(':staffId/provision-account')
+  @Header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+  @Header('Pragma', 'no-cache')
+  provisionAccount(
+    @CurrentAuth() actor: AuthContext,
+    @Param('staffId') staffId: string,
+  ): Promise<{
+    staffId: string;
+    userId: string;
+    loginId: string;
+    temporaryPassword: string;
+  }> {
+    return this.staffService.provisionStaffAccount(actor, staffId);
+  }
+
+  @Patch(':staffId/account-status')
+  setAccountStatus(
+    @CurrentAuth() actor: AuthContext,
+    @Param('staffId') staffId: string,
+    @Body() body: { isActive: boolean },
+  ): Promise<{
+    staffId: string;
+    userId: string;
+    accountStatus: 'active' | 'inactive';
+  }> {
+    return this.staffService.setStaffAccountStatus(actor, staffId, body?.isActive);
+  }
+
+  @Post(':staffId/reset-password')
+  @Header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+  @Header('Pragma', 'no-cache')
+  resetPassword(
+    @CurrentAuth() actor: AuthContext,
+    @Param('staffId') staffId: string,
+  ): Promise<{
+    staffId: string;
+    userId: string;
+    loginId: string;
+    temporaryPassword: string;
+  }> {
+    return this.staffService.resetStaffAccountPassword(actor, staffId);
   }
 }
