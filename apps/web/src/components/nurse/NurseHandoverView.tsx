@@ -108,10 +108,25 @@ export function NurseHandoverView() {
     return residentsWithObservations.every((e) => Boolean(expandedOriginals[e.residentId]));
   }, [activeDraft, residentsWithObservations, expandedOriginals]);
 
-  const hasFallbackEntry = useMemo(() => {
+  const hasSlmUnavailableFallback = useMemo(() => {
     if (!activeDraft) return false;
     return activeDraft.entries.some(
-      (e) => Boolean(e.observationSummary || e.originalObservations) && e.aiMeta?.validated === false,
+      (e) =>
+        Boolean(e.observationSummary || e.originalObservations) &&
+        e.aiMeta?.validated === false &&
+        (e.aiMeta?.fallbackReason === 'slm_unavailable' ||
+          e.aiMeta?.fallbackReason === 'circuit_open'),
+    );
+  }, [activeDraft]);
+
+  const hasValidationFallback = useMemo(() => {
+    if (!activeDraft) return false;
+    return activeDraft.entries.some(
+      (e) =>
+        Boolean(e.observationSummary || e.originalObservations) &&
+        e.aiMeta?.validated === false &&
+        e.aiMeta?.fallbackReason !== 'slm_unavailable' &&
+        e.aiMeta?.fallbackReason !== 'circuit_open',
     );
   }, [activeDraft]);
 
@@ -285,11 +300,20 @@ export function NurseHandoverView() {
 
       {loading && <LoadingState label="Loading shift handovers..." />}
 
-      {!loading && !errorMsg && hasFallbackEntry && (
+      {!loading && !errorMsg && hasSlmUnavailableFallback && (
         <div data-testid="slm-unavailable-notice">
           <InformationalNotice
             title={t('fallbackBadge')}
             description={t('slmUnavailableNotice')}
+          />
+        </div>
+      )}
+
+      {!loading && !errorMsg && !hasSlmUnavailableFallback && hasValidationFallback && (
+        <div data-testid="validation-fallback-notice">
+          <InformationalNotice
+            title={t('fallbackBadge')}
+            description={t('validationFallbackNotice')}
           />
         </div>
       )}

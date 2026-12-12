@@ -351,6 +351,7 @@
     "cancel": "Cancel",
     "expandAllHint": "Expand and inspect original notes for every resident with an AI summary before marking reviewed.",
     "slmUnavailableNotice": "SLM summarization is currently unavailable. Showing original staff notes — handover workflow is not blocked.",
+    "validationFallbackNotice": "AI summary did not pass safety validation. Showing original factual staff observations — handover workflow is not blocked.",
     "emptyTitle": "No handover drafts yet",
     "emptyDescription": "Select a shift window and click Generate now to prepare the handover draft.",
     "confirmReviewTitle": "Confirm handover review",

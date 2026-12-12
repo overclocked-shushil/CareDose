@@ -7,6 +7,9 @@ const PASTED_TEMPLATE_LINE_PATTERN =
 const STANDALONE_HEADER_LINE_PATTERN =
   /^(?:morning|afternoon|evening|night)\s+shift\s+handover(?:\s*[–-]\s*.*)?$/i;
 
+const INLINE_HEADER_PREFIX_PATTERN =
+  /(?:morning|afternoon|evening|night)\s+shift\s+handover\s*[–-]\s*\d{1,2}\s+[a-z]+\s+\d{4}\s*/gi;
+
 const BOILERPLATE_SENTENCE_PATTERN =
   /^(?:two delayed administrations have been documented|one resident's medication administration was refused|one scheduled administration was marked as not given|three inventory items are approaching|inventory team has been notified|two operational alerts remain unacknowledged|evening shift staff should review|all administration events have been recorded|no undocumented medication administration should be assumed|evening shift staff must review pending records)/i;
 
@@ -31,7 +34,14 @@ export function cleanObservationText(raw: string | undefined | null): string {
 
   const lines = raw
     .split(/\r?\n/)
-    .map((line) => line.replace(/^>+\s*/, '').replace(/^#+\s*/, '').replace(/^[-*•]\s*/, '').trim())
+    .map((line) =>
+      line
+        .replace(/^>+\s*/, '')
+        .replace(/^#+\s*/, '')
+        .replace(/^[-*•]\s*/, '')
+        .replace(INLINE_HEADER_PREFIX_PATTERN, '')
+        .trim(),
+    )
     .filter((line) => line.length > 0)
     .filter((line) => !PASTED_TEMPLATE_LINE_PATTERN.test(line))
     .filter((line) => !STANDALONE_HEADER_LINE_PATTERN.test(line))
@@ -42,7 +52,7 @@ export function cleanObservationText(raw: string | undefined | null): string {
 
   const sentences = joined
     .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
+    .map((s) => s.replace(INLINE_HEADER_PREFIX_PATTERN, '').trim())
     .filter((s) => s.length > 0 && !BOILERPLATE_SENTENCE_PATTERN.test(s));
 
   const deduped: string[] = [];
@@ -71,7 +81,17 @@ function formatIstTime(iso: string | undefined): string {
   );
 }
 
-function formatMedicationEventSentence(ev: MedicationEventRecord): string | null {
+function splitSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.replace(/\s+/g, ' ').trim())
+    .filter((s) => s.length > 0);
+}
+
+function formatMedicationEventParts(ev: MedicationEventRecord): {
+  baseSentence: string | null;
+  noteSentences: string[];
+} {
   const outcomePhrase: Record<string, string> = {
     administered: 'was administered',
     refused: 'was refused',
@@ -80,37 +100,42 @@ function formatMedicationEventSentence(ev: MedicationEventRecord): string | null
     missed: 'was missed',
   };
   const phrase = outcomePhrase[ev.status];
-  if (!phrase) return null;
+  if (!phrase) return { baseSentence: null, noteSentences: [] };
 
   const time = formatIstTime(ev.recordedAt ?? ev.scheduledAt);
   const timePart = time ? ` at ${time}` : '';
   const medLabel = stripPii(`${ev.medicationName} (${ev.doseLabel})`).trim();
-  const base = `Scheduled ${medLabel} ${phrase}${timePart}.`;
-  const note = cleanObservationText(ev.note);
-  return note ? `${base} ${note}` : base;
+  const baseSentence = `Scheduled ${medLabel} ${phrase}${timePart}.`;
+  const cleanedNote = cleanObservationText(ev.note);
+  const noteSentences = cleanedNote ? splitSentences(cleanedNote) : [];
+  return { baseSentence, noteSentences };
 }
 
 /**
  * Deterministically converts a resident's structured MAR events and raw notes
- * into clean, de-identified operational prose before sending to the SLM.
+ * into clean, de-identified, deduplicated operational prose before sending to the SLM.
  * Does not mutate or discard original observations stored separately.
  */
 export function preprocessHandoverSource(source: ResidentShiftSource): string | null {
   const sentences: string[] = [];
-  const seen = new Set<string>();
+  const seenSentences = new Set<string>();
+  const seenEventIds = new Set<string>();
 
-  const pushUnique = (text: string | null) => {
-    if (!text) return;
-    const normalized = text.replace(/\s+/g, ' ').trim();
+  const pushUniqueSentence = (rawSentence: string | null | undefined) => {
+    if (!rawSentence) return;
+    const normalized = rawSentence.replace(/\s+/g, ' ').trim();
     if (!normalized) return;
     const key = normalized.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
+    if (!seenSentences.has(key)) {
+      seenSentences.add(key);
       sentences.push(normalized);
     }
   };
 
   for (const ev of source.medicationEvents) {
+    if (ev.id && seenEventIds.has(ev.id)) continue;
+    if (ev.id) seenEventIds.add(ev.id);
+
     if (
       ev.status === 'administered' ||
       ev.status === 'refused' ||
@@ -118,12 +143,19 @@ export function preprocessHandoverSource(source: ResidentShiftSource): string | 
       ev.status === 'not_given' ||
       ev.status === 'missed'
     ) {
-      pushUnique(formatMedicationEventSentence(ev));
+      const { baseSentence, noteSentences } = formatMedicationEventParts(ev);
+      pushUniqueSentence(baseSentence);
+      for (const s of noteSentences) {
+        pushUniqueSentence(s);
+      }
     }
   }
 
-  if (sentences.length === 0 && source.observationNotes) {
-    pushUnique(cleanObservationText(source.observationNotes));
+  if (source.observationNotes) {
+    const cleaned = cleanObservationText(source.observationNotes);
+    for (const s of splitSentences(cleaned)) {
+      pushUniqueSentence(s);
+    }
   }
 
   return sentences.length > 0 ? sentences.join(' ') : null;

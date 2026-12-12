@@ -547,7 +547,7 @@ export class SupabaseHandoverRepository implements HandoverRepository {
         bed: `Room ${r.room_number} · Bed ${r.bed_number}`,
         residentDisplayName: nameMap.get(r.health_id) ?? maskHealthId(r.health_id),
         medicationEvents: eventsByHealth.get(r.health_id) ?? [],
-        observationNotes: notes && notes.length > 0 ? notes.join(' ') : null,
+        observationNotes: notes && notes.length > 0 ? notes.join('\n') : null,
       };
     });
   }

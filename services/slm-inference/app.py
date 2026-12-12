@@ -114,6 +114,7 @@ def _generate_chunk_summary(
             **inputs,
             num_beams=4,
             no_repeat_ngram_size=3,
+            repetition_penalty=1.15,
             early_stopping=True,
             do_sample=False,
             max_new_tokens=max_new_tokens,

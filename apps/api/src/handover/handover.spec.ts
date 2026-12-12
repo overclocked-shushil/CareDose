@@ -202,4 +202,50 @@ describe('HandoverService (RBAC, Tenant Isolation, Versioning & Family Gating)',
     expect(prose).toContain('Scheduled Dolo (1 Tablet) administration was delayed');
     expect(prose).toContain('Resident was resting after physiotherapy.');
   });
+
+  test('preprocessHandoverSource deduplicates repeated operational notes across multiple MAR events while preserving unique timestamps', () => {
+    const sharedNote =
+      'During the morning shift, medication administration records were updated. Paracetamol inventory has fallen below its configured reorder threshold. No additional incidents were reported.';
+    const prose = preprocessHandoverSource({
+      residentId: 'CD-YG3M-IXY6-DHLR',
+      residentDisplayName: 'susil',
+      bed: 'Room 13 · Bed 10',
+      observationNotes: null,
+      medicationEvents: [
+        {
+          id: 'ev-a',
+          medicationName: 'Dolo',
+          doseLabel: '1 Tablet',
+          scheduledAt: '2026-12-11T23:00:00+00:00',
+          recordedAt: '2026-12-11T23:06:14+00:00',
+          status: 'administered',
+          note: 'Resident was alert and cooperative.',
+        },
+        {
+          id: 'ev-b',
+          medicationName: 'Dolo',
+          doseLabel: '1 Tablet',
+          scheduledAt: '2026-12-11T20:10:00+00:00',
+          recordedAt: '2026-12-11T20:22:54+00:00',
+          status: 'administered',
+          note: sharedNote,
+        },
+        {
+          id: 'ev-c',
+          medicationName: 'Dolo1',
+          doseLabel: '1 Tablet',
+          scheduledAt: '2026-12-11T20:12:00+00:00',
+          recordedAt: '2026-12-11T20:12:33+00:00',
+          status: 'administered',
+          note: sharedNote,
+        },
+      ],
+    });
+
+    expect(prose).toContain('Scheduled Dolo (1 Tablet) was administered at 04:36 IST.');
+    expect(prose).toContain('Scheduled Dolo (1 Tablet) was administered at 01:52 IST.');
+    expect(prose).toContain('Scheduled Dolo1 (1 Tablet) was administered at 01:42 IST.');
+    const inventoryMatches = prose?.match(/Paracetamol inventory has fallen below its configured reorder threshold\./g) ?? [];
+    expect(inventoryMatches).toHaveLength(1);
+  });
 });
