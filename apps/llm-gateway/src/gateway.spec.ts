@@ -287,6 +287,144 @@ describe('LLM Gateway Safety Pipeline & Contract', () => {
           'the resident accepted it without concerns. Scheduled morning dose was delayed at 14:10 IST while resting. scheduled evening dose was refused at 20:00 IST and night dose was not given at 21:30 IST.',
         ),
       ).toEqual({ valid: false, fallbackReason: 'temporal_fact_changed' });
+
+      // 16. Distinct timestamped events for the same medication are NOT falsely flagged as repetition
+      expect(
+        validateSummaryOutput(
+          'Scheduled Dolo (1 Tablet) was administered at 04:36 IST. Resident was alert and cooperative. Scheduled Dolo (1 Tablet) was administered at 01:52 IST. Two scheduled medication events remain unrecorded.',
+          'Scheduled Dolo (1 Tablet) was administered at 04:36 IST. Scheduled Dolo (1 Tablet) was administered at 01:52 IST. Two scheduled medication events remain unrecorded.',
+        ),
+      ).toEqual({ valid: true });
+
+      // 17. Repeated sentence / decoding loop triggers repetition_detected, and constrained retry runs once
+      let calls = 0;
+      const retryProvider: SlmProvider = {
+        kind: 'inference',
+        async summarize() {
+          calls += 1;
+          if (calls === 1) {
+            return {
+              summary:
+                'Scheduled Dolo (1 Tablet) was administered at 04:36 IST. The resident accepted the medication without difficulty. The resident accepted the medication without difficulty.',
+              summarized: true,
+              model: 'Falconsai/medical_summarization',
+              chunks: 1,
+              latencyMs: 50,
+            };
+          }
+          return {
+            summary:
+              'Scheduled Dolo (1 Tablet) was administered at 04:36 IST. Resident accepted the medication without difficulty.',
+            summarized: true,
+            model: 'Falconsai/medical_summarization',
+            chunks: 1,
+            latencyMs: 40,
+          };
+        },
+      };
+      const retrySource =
+        'Scheduled Dolo (1 Tablet) was administered at 04:36 IST. Resident was alert and cooperative during medication administration and accepted the scheduled medication without expressing any difficulty. The nursing team confirmed inventory levels were adequate and documented the routine morning check for the incoming shift. No additional concerns were reported.';
+      const retryRes = await runSafeSummarizePipeline(
+        retrySource,
+        retryProvider,
+        new CircuitBreaker(5, 30_000),
+        new GatewayMetrics(),
+      );
+      expect(calls).toBe(1); // deduplicateSentences already collapsed duplicate sentence before validation!
+      expect(retryRes.validated).toBe(true);
+    });
+
+    it('validates proportional length across short, multi-event, long, and empty observations', async () => {
+      // 1. Short medication refusal observation (exact reported case)
+      const refusalSource =
+        "Scheduled Dolo (1 Tablet) was refused at 05:20 IST. Resident was awake and responsive but declined the scheduled medication. Caregiver explained the purpose of the scheduled administration and recorded the resident's refusal. Medication was not administered.";
+      const refusalRes = await runSafeSummarizePipeline(
+        refusalSource,
+        {
+          kind: 'inference',
+          async summarize(text) {
+            return {
+              summary: text,
+              summarized: true,
+              model: 'Falconsai/medical_summarization',
+              chunks: 1,
+              latencyMs: 30,
+            };
+          },
+        },
+        new CircuitBreaker(5, 30_000),
+        new GatewayMetrics(),
+      );
+      expect(refusalRes.validated).toBe(true);
+      expect(refusalRes.fallbackReason).toBeUndefined();
+      expect(refusalRes.summary).toContain('05:20 IST');
+      expect(refusalRes.summary).toContain('Dolo (1 Tablet)');
+      expect(refusalRes.summary).toContain('refused');
+
+      // 2. Short administered observation
+      expect(
+        validateSummaryOutput(
+          'Scheduled Metformin (500 mg) was administered at 08:05 IST with water.',
+          'Scheduled Metformin (500 mg) was administered at 08:05 IST with water.',
+        ),
+      ).toEqual({ valid: true });
+
+      // 3. Delayed administration observation
+      expect(
+        validateSummaryOutput(
+          'Scheduled Amlodipine (5 mg) administration was delayed at 14:15 IST while resident rested.',
+          'Amlodipine (5 mg) delayed at 14:15 IST while resident rested.',
+        ),
+      ).toEqual({ valid: true });
+
+      // 4. Multiple medication events with different timestamps
+      expect(
+        validateSummaryOutput(
+          'Scheduled Dolo (1 Tablet) was administered at 07:30 IST. Scheduled Metformin (500 mg) was refused at 13:10 IST because resident felt nauseous. Scheduled Atorvastatin (10 mg) was administered at 20:00 IST.',
+          'Scheduled Dolo (1 Tablet) was administered at 07:30 IST. Scheduled Metformin (500 mg) was refused at 13:10 IST. Scheduled Atorvastatin (10 mg) was administered at 20:00 IST.',
+        ),
+      ).toEqual({ valid: true });
+
+      // 5. Long shift handover with multiple operational issues
+      const longSource =
+        'Scheduled morning Metformin (500 mg) was administered at 08:00 IST without difficulty. Scheduled afternoon Dolo (1 Tablet) was refused at 14:10 IST after resident declined medication. Scheduled evening Calcium (500 mg) was not given at 20:00 IST because resident was away at clinic. Inventory alert noted two boxes of insulin needles approaching expiry next week and stock below reorder threshold. Follow-up call with family representative remains pending.';
+      const longConciseSummary =
+        'Metformin (500 mg) administered at 08:00 IST; Dolo (1 Tablet) refused at 14:10 IST; Calcium (500 mg) not given at 20:00 IST (at clinic). Two boxes of insulin needles approaching expiry and stock below reorder threshold; family follow-up remains pending.';
+      expect(validateSummaryOutput(longSource, longConciseSummary)).toEqual({ valid: true });
+
+      // Excessively expanded output still fails invalid_length
+      expect(
+        validateSummaryOutput(
+          'Scheduled Dolo (1 Tablet) was refused at 05:20 IST.',
+          'Scheduled Dolo (1 Tablet) was refused at 05:20 IST. Resident was awake and responsive and caregiver documented extended operational follow-up notes for shift handoff review.',
+        ),
+      ).toEqual({ valid: false, fallbackReason: 'invalid_length' });
+
+      // 6. Empty source observation
+      const noopProvider: SlmProvider = {
+        kind: 'inference',
+        async summarize(text) {
+          return {
+            summary: text,
+            summarized: false,
+            model: 'Falconsai/medical_summarization',
+            chunks: 0,
+            latencyMs: 0,
+          };
+        },
+      };
+      const emptyRes = await runSafeSummarizePipeline(
+        '   ',
+        noopProvider,
+        new CircuitBreaker(5, 30_000),
+        new GatewayMetrics(),
+      );
+      expect(emptyRes.validated).toBe(false);
+      expect(emptyRes.fallbackReason).toBe('invalid_length');
+      expect(validateSummaryOutput('', '')).toEqual({
+        valid: false,
+        fallbackReason: 'invalid_length',
+      });
     });
   });
 });

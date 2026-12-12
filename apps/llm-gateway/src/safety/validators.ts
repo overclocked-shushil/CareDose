@@ -12,13 +12,31 @@ function normalizeToken(token: string): string {
   return token.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
 }
 
+const MAX_SUMMARY_CHARS = 2500;
+
 export function validateLength(source: string, summary: string): boolean {
   const trimmedSummary = summary.trim();
   const trimmedSource = source.trim();
-  if (!trimmedSummary) {
+  if (!trimmedSource || !trimmedSummary) {
     return false;
   }
-  return trimmedSummary.length < trimmedSource.length;
+
+  const sourceLen = trimmedSource.length;
+  const summaryLen = trimmedSummary.length;
+
+  // Reject degenerate single-token/punctuation truncations on non-trivial sources.
+  if (sourceLen >= 16 && summaryLen < 10) {
+    return false;
+  }
+
+  // Allow short observations to stay concise (including equal-length or slight rewording)
+  // while capping longer outputs proportionally to prevent bloated summaries.
+  const maxAllowedLength =
+    sourceLen <= 350
+      ? Math.min(MAX_SUMMARY_CHARS, Math.max(Math.round(sourceLen * 1.15), sourceLen + 40))
+      : Math.min(MAX_SUMMARY_CHARS, Math.round(sourceLen * 1.05));
+
+  return summaryLen <= maxAllowedLength;
 }
 
 export function validateNumbersAndTimes(source: string, summary: string): boolean {
@@ -104,24 +122,84 @@ export function validateNoResearchHallucination(source: string, summary: string)
 }
 
 export function validateNoRepetition(summary: string): boolean {
-  const words = summary
+  const sentences = summary
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  // 1. Detect repeated 4-grams within the same sentence (model decoding loop)
+  for (const sentence of sentences) {
+    const sWords = sentence
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    if (sWords.length >= 8) {
+      const intraSeen = new Set<string>();
+      for (let i = 0; i <= sWords.length - 4; i += 1) {
+        const gram = `${sWords[i]} ${sWords[i + 1]} ${sWords[i + 2]} ${sWords[i + 3]}`;
+        if (intraSeen.has(gram)) {
+          return false;
+        }
+        intraSeen.add(gram);
+      }
+    }
+  }
+
+  // 2. Detect duplicate or near-duplicate sentences (while allowing distinct events with different times/meds)
+  const normalizedSentences: Array<{ tokens: Set<string>; numbersKey: string; text: string }> = [];
+  for (const sentence of sentences) {
+    const clean = sentence
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const tokens = clean.split(' ').filter(Boolean);
+    if (tokens.length < 5) continue;
+    const numbersKey = (clean.match(/\d+/g) ?? []).join(',');
+    const tokenSet = new Set(tokens);
+
+    for (const prev of normalizedSentences) {
+      if (prev.text === clean) {
+        return false;
+      }
+      if (prev.numbersKey === numbersKey) {
+        let intersection = 0;
+        for (const t of tokenSet) {
+          if (prev.tokens.has(t)) intersection += 1;
+        }
+        const union = prev.tokens.size + tokenSet.size - intersection;
+        if (union > 0 && intersection / union >= 0.85) {
+          return false;
+        }
+      }
+    }
+    normalizedSentences.push({ tokens: tokenSet, numbersKey, text: clean });
+  }
+
+  // 3. Catch 4-grams repeated 3+ times across narrative prose (excluding distinct structured MAR event lines)
+  const MAR_EVENT_LINE_PATTERN =
+    /^scheduled\s+.+?\s+(?:was administered|was refused|administration was delayed|was not given|was missed)\s+at\s+\d{1,2}:\d{2}\s+ist\.?$/i;
+  const narrativeText = sentences
+    .filter((s) => !MAR_EVENT_LINE_PATTERN.test(s.trim()))
+    .join(' ');
+  const allWords = narrativeText
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter(Boolean);
-
-  if (words.length < 8) {
-    return true;
-  }
-
-  const seen = new Set<string>();
-  for (let i = 0; i <= words.length - 4; i += 1) {
-    const gram = `${words[i]} ${words[i + 1]} ${words[i + 2]} ${words[i + 3]}`;
-    if (seen.has(gram)) {
-      return false;
+  if (allWords.length >= 12) {
+    const counts = new Map<string, number>();
+    for (let i = 0; i <= allWords.length - 4; i += 1) {
+      const gram = `${allWords[i]} ${allWords[i + 1]} ${allWords[i + 2]} ${allWords[i + 3]}`;
+      const next = (counts.get(gram) ?? 0) + 1;
+      if (next >= 3) {
+        return false;
+      }
+      counts.set(gram, next);
     }
-    seen.add(gram);
   }
+
   return true;
 }
 

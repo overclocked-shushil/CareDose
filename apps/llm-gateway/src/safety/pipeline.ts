@@ -45,6 +45,23 @@ function splitIntoFactualSegments(text: string, maxWords = 60): string[] {
   return segments;
 }
 
+function deduplicateSentences(text: string): string {
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const s of sentences) {
+    const key = s.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(s);
+    }
+  }
+  return out.join(' ');
+}
+
 export async function runSafeSummarizePipeline(
   rawText: string,
   provider: SlmProvider,
@@ -76,6 +93,10 @@ export async function runSafeSummarizePipeline(
     };
   };
 
+  if (!trimmed) {
+    return finish(trimmed, false, 'invalid_length');
+  }
+
   if (isMostlyNonLatin(trimmed)) {
     return finish(trimmed, false, 'unsupported_language');
   }
@@ -88,12 +109,33 @@ export async function runSafeSummarizePipeline(
     return finish(trimmed, false, 'circuit_open');
   }
 
-  const { redacted, map } = redactIdentifiers(trimmed);
-  const segments =
-    countWords(redacted) > 65 ? splitIntoFactualSegments(redacted, 60) : [redacted];
+const STRUCTURED_MAR_SENTENCE_PATTERN =
+  /^scheduled\s+.+?\s+(?:was administered|was refused|administration was delayed|was not given|was missed)\s+at\s+\d{1,2}:\d{2}\s+ist\.?$/i;
 
-  try {
-    const segmentSummaries: string[] = [];
+  const { redacted, map } = redactIdentifiers(deduplicateSentences(trimmed));
+  const allRedactedSentences = redacted
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const marEventSentences = allRedactedSentences.filter((s) =>
+    STRUCTURED_MAR_SENTENCE_PATTERN.test(s),
+  );
+  const narrativeOnly = allRedactedSentences
+    .filter((s) => !STRUCTURED_MAR_SENTENCE_PATTERN.test(s))
+    .join(' ');
+
+  const segments =
+    narrativeOnly.length === 0
+      ? []
+      : countWords(narrativeOnly) > 65
+        ? splitIntoFactualSegments(narrativeOnly, 60)
+        : [narrativeOnly];
+
+  const summarizeSegments = async (segOptions?: {
+    maxNewTokens?: number;
+    minNewTokens?: number;
+  }): Promise<{ summary: string; modelId: string }> => {
+    const segmentSummaries: string[] = [...marEventSentences];
     let modelId: string = SLM_SAFETY_BOUNDARIES.modelId;
 
     for (const seg of segments) {
@@ -101,15 +143,32 @@ export async function runSafeSummarizePipeline(
         segmentSummaries.push(seg);
         continue;
       }
-      const result = await provider.summarize(seg, options);
+      const result = await provider.summarize(seg, segOptions);
       modelId = result.model;
       segmentSummaries.push(result.summary.trim());
     }
 
+    const joined = deduplicateSentences(segmentSummaries.join(' '));
+    return { summary: restoreIdentifiers(joined, map), modelId };
+  };
+
+  try {
+    let { summary: restoredSummary, modelId } = await summarizeSegments(options);
     breaker.recordSuccess();
 
-    const restoredSummary = restoreIdentifiers(segmentSummaries.join(' '), map);
-    const validation = validateSummaryOutput(trimmed, restoredSummary);
+    let validation = validateSummaryOutput(trimmed, restoredSummary);
+    if (!validation.valid && validation.fallbackReason === 'repetition_detected') {
+      // One constrained retry with tighter token budget to avoid decoding repetition
+      const retryOptions = {
+        ...options,
+        maxNewTokens: Math.max(48, Math.floor((options?.maxNewTokens ?? 100) * 0.7)),
+      };
+      const retryRes = await summarizeSegments(retryOptions);
+      restoredSummary = retryRes.summary;
+      modelId = retryRes.modelId;
+      validation = validateSummaryOutput(trimmed, restoredSummary);
+    }
+
     if (!validation.valid) {
       return finish(trimmed, false, validation.fallbackReason, modelId);
     }
